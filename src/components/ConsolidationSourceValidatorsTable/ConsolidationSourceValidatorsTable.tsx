@@ -22,7 +22,7 @@ import {
 import { ExplorerLink } from "@/components/ExplorerLink";
 import { useCurrentEpoch } from "@/hooks/useCurrentEpoch";
 import { Validator } from "@/types/validator";
-import { hasMetShardCommitteePeriod } from "@/utils/epoch";
+import { getConsolidationSourceBlockReason } from "@/utils/eligibility";
 
 interface ConsolidationSourceValidatorsTableProps {
   validators: Validator[];
@@ -35,13 +35,6 @@ export const ConsolidationSourceValidatorsTable: React.FC<
 > = ({ validators, selectedValidators, onValidatorToggle }) => {
   const currentEpoch = useCurrentEpoch();
   const [sortAscending, setSortAscending] = useState<boolean>(true);
-
-  const isEligibleForConsolidation = (validator: Validator): boolean => {
-    if (currentEpoch === undefined) {
-      return true;
-    }
-    return hasMetShardCommitteePeriod(validator.activationEpoch, currentEpoch);
-  };
 
   const sortedValidators = useMemo(() => {
     return validators.sort((a, b) => {
@@ -139,7 +132,11 @@ export const ConsolidationSourceValidatorsTable: React.FC<
           <TableBody>
             {sortedValidators.map((validator, index) => {
               const isSelected = selectedValidators.includes(validator.pubkey);
-              const eligible = isEligibleForConsolidation(validator);
+              const blockReason = getConsolidationSourceBlockReason(
+                validator,
+                currentEpoch,
+              );
+              const eligible = blockReason === null;
 
               return (
                 <CustomTableRow
@@ -157,10 +154,7 @@ export const ConsolidationSourceValidatorsTable: React.FC<
                       <Checkbox checked={isSelected} />
                     ) : (
                       <Box className="text-center">
-                        <Tooltip
-                          title="This validator activated too recently. The beacon chain requires at least 256 epochs (~27 hours) of active participation before it can be used as a consolidation source."
-                          arrow
-                        >
+                        <Tooltip title={blockReason} arrow>
                           <Warning color="warning" />
                         </Tooltip>
                       </Box>

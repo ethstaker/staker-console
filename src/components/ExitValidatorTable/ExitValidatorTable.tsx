@@ -25,7 +25,7 @@ import { useSelectedValidator } from "@/context/SelectedValidatorContext";
 import { useCurrentEpoch } from "@/hooks/useCurrentEpoch";
 import { useValidators } from "@/hooks/useValidators";
 import { Validator, ValidatorStatus } from "@/types";
-import { hasMetShardCommitteePeriod } from "@/utils/epoch";
+import { getExitBlockReason } from "@/utils/eligibility";
 
 interface ExitValidatorTableParams {
   selectedValidators: string[];
@@ -45,25 +45,25 @@ export const ExitValidatorTable = ({
   useEffect(() => {
     if (selectedValidator) {
       setSearchQuery(selectedValidator.pubkey);
-      setSelectedValidators([selectedValidator.pubkey]);
+      const eligible =
+        getExitBlockReason(selectedValidator, currentEpoch) === null;
+      setSelectedValidators(eligible ? [selectedValidator.pubkey] : []);
       setSelectedValidator(null);
     }
-  }, [selectedValidator, setSelectedValidator, setSelectedValidators]);
+  }, [
+    selectedValidator,
+    currentEpoch,
+    setSelectedValidator,
+    setSelectedValidators,
+  ]);
 
   const validators: Validator[] = useMemo(() => {
     return validatorData?.validators || [];
   }, [validatorData]);
 
-  const isEligibleForExit = (validator: Validator): boolean => {
-    if (currentEpoch === undefined) {
-      return true;
-    }
-    return hasMetShardCommitteePeriod(validator.activationEpoch, currentEpoch);
-  };
-
   const handleValidatorToggle = (pubkey: string) => {
     const validator = validators.find((v) => v.pubkey === pubkey);
-    if (validator && !isEligibleForExit(validator)) {
+    if (validator && getExitBlockReason(validator, currentEpoch) !== null) {
       return;
     }
 
@@ -132,7 +132,7 @@ export const ExitValidatorTable = ({
                   validator.pubkey,
                 );
 
-                const eligible = isEligibleForExit(validator);
+                const blockReason = getExitBlockReason(validator, currentEpoch);
 
                 return (
                   <CustomTableRow
@@ -142,14 +142,11 @@ export const ExitValidatorTable = ({
                     onClick={() => handleValidatorToggle(validator.pubkey)}
                   >
                     <CustomTableCell>
-                      {eligible ? (
+                      {blockReason === null ? (
                         <Checkbox checked={isSelected} />
                       ) : (
                         <Box className="text-center">
-                          <Tooltip
-                            title="This validator activated too recently. The beacon chain requires at least 256 epochs (~27 hours) of active participation before an exit request will be accepted."
-                            arrow
-                          >
+                          <Tooltip title={blockReason} arrow>
                             <Warning color="warning" />
                           </Tooltip>
                         </Box>

@@ -2,5 +2,5 @@ export interface MulticallData {
   target: `0x${string}`;
   allowFailure: boolean;
   value: bigint;
-  callData: string;
+  callData: `0x${string}`;
 }

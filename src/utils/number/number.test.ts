@@ -23,7 +23,9 @@ describe("enforceGweiPrecision", () => {
   describe("rounds down by default", () => {
     it("truncates to 9 decimal places when userDp > 9", () => {
       expect(enforceGweiPrecision("1.1234567891")).toBe("1.123456789");
-      expect(enforceGweiPrecision("32.12345678901234567890")).toBe("32.123456789");
+      expect(enforceGweiPrecision("32.12345678901234567890")).toBe(
+        "32.123456789",
+      );
     });
 
     it("rounds down when truncating at 10th decimal", () => {
@@ -39,7 +41,9 @@ describe("enforceGweiPrecision", () => {
     });
 
     it("rounds up even with small values at 10th decimal", () => {
-      expect(enforceGweiPrecision("1.1234567890000001", true)).toBe("1.123456790");
+      expect(enforceGweiPrecision("1.1234567890000001", true)).toBe(
+        "1.123456790",
+      );
     });
   });
 
@@ -70,7 +74,9 @@ describe("enforceGweiPrecision", () => {
     });
 
     it("handles very large numbers", () => {
-      expect(enforceGweiPrecision("999999999.1234567891")).toBe("999999999.123456789");
+      expect(enforceGweiPrecision("999999999.1234567891")).toBe(
+        "999999999.123456789",
+      );
       expect(enforceGweiPrecision("999999999.9999999999", true)).toBe(
         "1000000000.000000000",
       );

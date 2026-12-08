@@ -118,14 +118,18 @@ describe("verifyDepositFile", () => {
     });
 
     it("throws error for missing deposit_message_root", () => {
-      const data = [{ ...validDepositData, deposit_message_root: undefined }] as any;
+      const data = [
+        { ...validDepositData, deposit_message_root: undefined },
+      ] as any;
       expect(() => verifyDepositFile(data, 1)).toThrow(
         "Missing expected field deposit_message_root",
       );
     });
 
     it("throws error for missing deposit_data_root", () => {
-      const data = [{ ...validDepositData, deposit_data_root: undefined }] as any;
+      const data = [
+        { ...validDepositData, deposit_data_root: undefined },
+      ] as any;
       expect(() => verifyDepositFile(data, 1)).toThrow(
         "Missing expected field deposit_data_root",
       );
@@ -142,7 +146,9 @@ describe("verifyDepositFile", () => {
     });
 
     it("throws error for non-string withdrawal_credentials", () => {
-      const data = [{ ...validDepositData, withdrawal_credentials: 123 }] as any;
+      const data = [
+        { ...validDepositData, withdrawal_credentials: 123 },
+      ] as any;
       expect(() => verifyDepositFile(data, 1)).toThrow(
         "Type mismatch for withdrawal_credentials. Expected string but got number",
       );
@@ -179,9 +185,7 @@ describe("verifyDepositFile", () => {
     });
 
     it("throws error for invalid withdrawal_credentials length", () => {
-      const data = [
-        { ...validDepositData, withdrawal_credentials: "abc123" },
-      ];
+      const data = [{ ...validDepositData, withdrawal_credentials: "abc123" }];
       expect(() => verifyDepositFile(data, 1)).toThrow(
         "withdrawal_credentials length mismatch. Expected 64 but got 6",
       );
@@ -278,8 +282,7 @@ describe("verifyDepositFile", () => {
       const data = [
         {
           ...validDepositData,
-          deposit_data_root:
-            "g" + validDepositData.deposit_data_root!.slice(1),
+          deposit_data_root: "g" + validDepositData.deposit_data_root!.slice(1),
         },
       ];
       expect(() => verifyDepositFile(data, 1)).toThrow(
@@ -464,7 +467,12 @@ describe("verifyDepositFile", () => {
       const dataRoot1 = constructDataRoot(deposit1);
 
       const data = [
-        { ...deposit1, deposit_message_root: messageRoot1, deposit_data_root: dataRoot1, fork_version: "00000000" },
+        {
+          ...deposit1,
+          deposit_message_root: messageRoot1,
+          deposit_data_root: dataRoot1,
+          fork_version: "00000000",
+        },
         {
           ...validDepositData,
           pubkey:
@@ -492,7 +500,8 @@ describe("verifyDepositFile", () => {
       const data = [
         {
           ...validDepositData,
-          deposit_message_root: "1111111111111111111111111111111111111111111111111111111111111111",
+          deposit_message_root:
+            "1111111111111111111111111111111111111111111111111111111111111111",
         },
       ];
       expect(() => verifyDepositFile(data, 1)).toThrow(
@@ -506,7 +515,8 @@ describe("verifyDepositFile", () => {
         {
           ...validDepositData,
           deposit_message_root: messageRoot,
-          deposit_data_root: "2222222222222222222222222222222222222222222222222222222222222222",
+          deposit_data_root:
+            "2222222222222222222222222222222222222222222222222222222222222222",
         },
       ];
       expect(() => verifyDepositFile(data, 1)).toThrow(

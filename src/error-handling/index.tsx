@@ -1,11 +1,14 @@
-import { FC } from 'react';
-import { ErrorBoundary, FallbackProps } from 'react-error-boundary';
+import { FC } from "react";
+import { ErrorBoundary, FallbackProps } from "react-error-boundary";
 
 function getDisplayName(WrappedComponent: FC) {
-  return WrappedComponent.displayName || WrappedComponent.name || 'Component';
+  return WrappedComponent.displayName || WrappedComponent.name || "Component";
 }
 
-function withErrorHandler<P extends object>(Component: FC<P>, Fallback: FC<FallbackProps>) {
+function withErrorHandler<P extends object>(
+  Component: FC<P>,
+  Fallback: FC<FallbackProps>,
+) {
   function ComponentWithErrorHandling(props: P) {
     return (
       <ErrorBoundary FallbackComponent={Fallback}>

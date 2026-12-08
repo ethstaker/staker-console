@@ -1,1 +1,1 @@
-export { default } from './Exit';
+export { default } from "./Exit";

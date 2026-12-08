@@ -3,27 +3,27 @@ export const multicallAbi = [
     inputs: [
       {
         components: [
-          { name: 'target', type: 'address' },
-          { name: 'allowFailure', type: 'bool' },
-          { name: 'value', type: 'uint256' },
-          { name: 'callData', type: 'bytes' },
+          { name: "target", type: "address" },
+          { name: "allowFailure", type: "bool" },
+          { name: "value", type: "uint256" },
+          { name: "callData", type: "bytes" },
         ],
-        name: 'calls',
-        type: 'tuple[]',
+        name: "calls",
+        type: "tuple[]",
       },
     ],
-    name: 'aggregate3Value',
+    name: "aggregate3Value",
     outputs: [
       {
         components: [
-          { name: 'success', type: 'bool' },
-          { name: 'returnData', type: 'bytes' },
+          { name: "success", type: "bool" },
+          { name: "returnData", type: "bytes" },
         ],
-        name: 'returnData',
-        type: 'tuple[]',
+        name: "returnData",
+        type: "tuple[]",
       },
     ],
-    stateMutability: 'payable',
-    type: 'function',
+    stateMutability: "payable",
+    type: "function",
   },
 ];

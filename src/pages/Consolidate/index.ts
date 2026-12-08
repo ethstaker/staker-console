@@ -1,1 +1,1 @@
-export { default } from './Consolidate';
+export { default } from "./Consolidate";

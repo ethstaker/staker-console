@@ -32,7 +32,7 @@ import {
   ValidatorStatus,
   WithdrawalEntry,
 } from "@/types";
-import { hasMetShardCommitteePeriod } from "@/utils/epoch";
+import { getPartialWithdrawalBlockReason } from "@/utils/eligibility";
 import { enforceGweiPrecision } from "@/utils/number";
 
 interface PartialWithdrawValidatorTableParams {
@@ -53,13 +53,6 @@ export const PartialWithdrawValidatorTable = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [sortAscending, setSortAscending] = useState<boolean>(true);
   const [hoveredRow, setHoveredRow] = useState<string | null>(null);
-
-  const isEligibleForWithdrawal = (validator: Validator): boolean => {
-    if (currentEpoch === undefined) {
-      return true;
-    }
-    return hasMetShardCommitteePeriod(validator.activationEpoch, currentEpoch);
-  };
 
   useEffect(() => {
     if (selectedValidator) {
@@ -232,7 +225,11 @@ export const PartialWithdrawValidatorTable = ({
                   0,
                   validator.totalBalance - MINIMUM_BALANCE,
                 );
-                const eligible = isEligibleForWithdrawal(validator);
+                const blockReason = getPartialWithdrawalBlockReason(
+                  validator,
+                  currentEpoch,
+                );
+                const eligible = blockReason === null;
                 const hasEnoughBalance =
                   validator.totalBalance >
                   MINIMUM_BALANCE + MIN_WITHDRAWAL_AMOUNT;
@@ -356,10 +353,7 @@ export const PartialWithdrawValidatorTable = ({
                             </IconButton>
                           )}
                         {!eligible && (
-                          <Tooltip
-                            title="This validator activated too recently. The beacon chain requires at least 256 epochs (~27 hours) of active participation before a withdrawal request will be processed."
-                            arrow
-                          >
+                          <Tooltip title={blockReason} arrow>
                             <Box className="absolute left-full top-1/2 ml-1 -translate-y-1/2">
                               <Warning color="warning" />
                             </Box>

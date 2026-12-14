@@ -1,38 +1,99 @@
 import { useMemo, useState } from "react";
 import { encodeFunctionData } from "viem";
-import { useChainId } from "wagmi";
+import {
+  useChainId,
+  useConnections,
+  useSendTransaction,
+  useWaitForTransactionReceipt,
+} from "wagmi";
 
-import { depositAbi } from "@/abi";
-import { getChainName, getForkVersion } from "@/config/networks";
-import { DepositData } from "@/types";
+import { depositAbi, multicallAbi } from "@/abi";
+import {
+  getChainName,
+  getForkVersion,
+  getMulticallContractAddress,
+} from "@/config/networks";
+import { DepositData, MulticallData, OfflineTransactionDetails } from "@/types";
 import { ChainMismatchError, getContractAddress } from "@/utils/deposit";
-
-import { useMulticall } from "./useMulticall";
+import {
+  beginUnsignedTxRequest,
+  rejectUnsignedTx,
+  resetUnsignedTx,
+  UnsignedTxRequest,
+} from "@/utils/offline";
 
 export const useDeposit = () => {
   const chainId = useChainId();
+  const [currentConnection] = useConnections();
   const contractAddress = useMemo(() => getContractAddress(chainId), [chainId]);
+  const multicallAddress = useMemo(
+    () => getMulticallContractAddress(chainId),
+    [chainId],
+  );
   const [chainMismatchError, setChainMismatchError] =
     useState<ChainMismatchError | null>(null);
   const [calldataError, setCalldataError] = useState<Error | null>(null);
+  const [offlineData, setOfflineData] = useState<
+    OfflineTransactionDetails | undefined
+  >();
+  const [offlineError, setOfflineError] = useState<Error | undefined>();
+  const [txHash, setTxHash] = useState<`0x${string}` | undefined>();
 
   const {
-    confirmError,
-    sendError,
-    isConfirmed,
-    isPendingConfirmation,
-    isPendingSignature,
-    isSendSuccess,
-    offlineData,
-    offlineError,
-    reset: resetMulticall,
-    sendMulticall,
-    txHash,
-  } = useMulticall();
+    sendTransaction,
+    isPending: isPendingSignature,
+    error: sendError,
+    isSuccess: isSendSuccess,
+    reset: resetSendTransaction,
+  } = useSendTransaction();
 
-  const writeDeposit = (depositData: DepositData[]) => {
+  const {
+    isPending: isPendingConfirmation,
+    isSuccess: isConfirmed,
+    error: confirmError,
+  } = useWaitForTransactionReceipt({
+    hash: txHash,
+  });
+
+  const buildTransaction = (depositData: DepositData[]) => {
+    const calls: MulticallData[] = depositData.map((data) => ({
+      target: contractAddress,
+      allowFailure: false,
+      value: BigInt(data.amount) * BigInt(10 ** 9),
+      callData: encodeFunctionData({
+        abi: depositAbi,
+        functionName: "deposit",
+        args: [
+          `0x${data.pubkey}`,
+          `0x${data.withdrawal_credentials}`,
+          `0x${data.signature}`,
+          `0x${data.deposit_data_root}`,
+        ],
+      }),
+    }));
+
+    if (calls.length === 1) {
+      const [call] = calls;
+      return { to: call.target, data: call.callData, value: call.value };
+    }
+
+    return {
+      to: multicallAddress,
+      data: encodeFunctionData({
+        abi: multicallAbi,
+        functionName: "aggregate3Value",
+        args: [calls],
+      }),
+      value: calls.reduce((sum, call) => sum + call.value, 0n),
+    };
+  };
+
+  const writeDeposit = async (depositData: DepositData[]) => {
     setChainMismatchError(null);
     setCalldataError(null);
+    setOfflineData(undefined);
+    setOfflineError(undefined);
+    setTxHash(undefined);
 
     const expectedForkVersion = getForkVersion(chainId);
     const mismatched = depositData.find(
@@ -51,39 +112,66 @@ export const useDeposit = () => {
       return;
     }
 
+    let transaction: ReturnType<typeof buildTransaction>;
     try {
-      const calls = depositData.map((data) => ({
-        target: contractAddress,
-        allowFailure: false,
-        value: BigInt(data.amount) * BigInt(10 ** 9),
-        callData: encodeFunctionData({
-          abi: depositAbi,
-          functionName: "deposit",
-          args: [
-            `0x${data.pubkey}`,
-            `0x${data.withdrawal_credentials}`,
-            `0x${data.signature}`,
-            `0x${data.deposit_data_root}`,
-          ],
-        }),
-      }));
-
-      const totalValue = calls.reduce((sum, call) => sum + call.value, 0n);
-
-      sendMulticall(calls, totalValue);
+      transaction = buildTransaction(depositData);
     } catch (err) {
       setCalldataError(
         err instanceof Error
           ? err
           : new Error("Failed to construct deposit transaction"),
       );
+      return;
+    }
+
+    const isOffline = currentConnection?.connector?.id === "offline";
+    let unsignedTxRequest: UnsignedTxRequest | undefined;
+    if (isOffline) {
+      try {
+        unsignedTxRequest = beginUnsignedTxRequest();
+      } catch (e) {
+        console.error(e);
+        setOfflineError(e as Error);
+        return;
+      }
+    }
+
+    sendTransaction(transaction, {
+      onSuccess: (hash) => {
+        // Avoid setting the hash when using the offline connect to prevent polling for transaction confirmation
+        if (!isOffline) {
+          setTxHash(hash);
+        }
+      },
+      onError: (e) => {
+        console.log(e);
+        if (unsignedTxRequest) {
+          rejectUnsignedTx(unsignedTxRequest.token, e);
+        }
+      },
+    });
+
+    if (unsignedTxRequest) {
+      try {
+        const data = await unsignedTxRequest.promise;
+        if (data) {
+          setOfflineData(data);
+        }
+      } catch (e) {
+        console.error(e);
+        setOfflineError(e as Error);
+      }
     }
   };
 
   const reset = () => {
     setChainMismatchError(null);
     setCalldataError(null);
-    resetMulticall();
+    setOfflineData(undefined);
+    setOfflineError(undefined);
+    setTxHash(undefined);
+    resetSendTransaction();
+    resetUnsignedTx();
   };
 
   return {
@@ -92,8 +180,8 @@ export const useDeposit = () => {
       sendError ??
       ((chainMismatchError ?? calldataError) as unknown as typeof sendError),
     isConfirmed,
-    isPendingConfirmation,
-    isPendingSignature,
+    isPendingConfirmation: isPendingConfirmation && !!txHash,
+    isPendingSignature: isPendingSignature || !txHash,
     isSendSuccess,
     offlineData,
     offlineError,

@@ -2,6 +2,8 @@
 
 A web-based application for managing Ethereum validators, allowing users to deposit, top-up, upgrade, consolidate, withdraw, and exit validators through an intuitive interface.
 
+This project has completed a security audit through Sigma Prime August 2026 that can be found [here](https://github.com/sigp/public-audits/blob/master/reports/ethstaker/Sigma_Prime_EthStaker_Staker_Console_v2_Security_Assessment_Report_v2_0.pdf).
+
 ## Tech Stack
 
 - **Frontend Framework**: React 19 with TypeScript

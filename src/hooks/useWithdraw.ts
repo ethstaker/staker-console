@@ -95,7 +95,6 @@ export const useWithdraw = () => {
           }
         },
         onError: (e) => {
-          console.log(e);
           if (unsignedTxRequest) {
             rejectUnsignedTx(unsignedTxRequest.token, e);
           }

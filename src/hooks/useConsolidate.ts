@@ -96,7 +96,6 @@ export const useConsolidate = () => {
           }
         },
         onError: (e) => {
-          console.log(e);
           if (unsignedTxRequest) {
             rejectUnsignedTx(unsignedTxRequest.token, e);
           }

@@ -144,7 +144,6 @@ export const useDeposit = () => {
         }
       },
       onError: (e) => {
-        console.log(e);
         if (unsignedTxRequest) {
           rejectUnsignedTx(unsignedTxRequest.token, e);
         }

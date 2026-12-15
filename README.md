@@ -7,7 +7,7 @@ This project has completed a security audit through Sigma Prime August 2026 that
 ## Tech Stack
 
 - **Frontend Framework**: React 19 with TypeScript
-- **Build Tool**: Vite v7
+- **Build Tool**: Vite v8
 - **UI Library**: Material-UI (MUI) v7
 - **Styling**: TailwindCSS v4
 - **Wallet Integration**: Reown AppKit (formerly WalletConnect)

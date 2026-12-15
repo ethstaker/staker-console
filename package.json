@@ -40,7 +40,7 @@
     "clsx": "^2.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-error-boundary": "^6.1.6",
+    "react-error-boundary": "^6.1.7",
     "react-router-dom": "^7.18.7",
     "viem": "^2.58.13",
     "wagmi": "^3.7.12"

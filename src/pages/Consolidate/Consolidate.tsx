@@ -1,6 +1,6 @@
 import { Box, Typography, Button } from "@mui/material";
 import React, { useState, useMemo, useEffect } from "react";
-import { useAccount, useConnections } from "wagmi";
+import { useConnection, useConnections } from "wagmi";
 
 import { ConsolidationSourceValidatorsTable } from "@/components/ConsolidationSourceValidatorsTable";
 import { FilterInput } from "@/components/Input";
@@ -23,7 +23,7 @@ import { Credentials, Validator, ValidatorStatus } from "@/types/validator";
 
 const Consolidate: React.FC = () => {
   const [currentConnection] = useConnections();
-  const { address } = useAccount();
+  const { address } = useConnection();
   const { selectedValidator, setSelectedValidator } = useSelectedValidator();
   const { allowSendMany } = useSendMany();
   const { data: validatorData } = useValidators();

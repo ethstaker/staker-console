@@ -7,7 +7,7 @@ import {
   Typography,
 } from "@mui/material";
 import React, { useState } from "react";
-import { useAccount, useConnections } from "wagmi";
+import { useConnection, useConnections } from "wagmi";
 
 import { BuilderFeeWarning } from "@/components/BuilderFeeWarning";
 import { BuilderRequestProgress } from "@/components/BuilderRequestProgress";
@@ -41,7 +41,7 @@ export const BuilderExitModal: React.FC<BuilderExitModalProps> = ({
   onSuccess,
 }) => {
   const open = !!builder;
-  const { address } = useAccount();
+  const { address } = useConnection();
   const [currentConnection] = useConnections();
   const request = useBuilderRequest();
 

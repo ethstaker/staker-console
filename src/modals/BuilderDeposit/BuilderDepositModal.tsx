@@ -20,7 +20,7 @@ import {
 import BigNumber from "bignumber.js";
 import clsx from "clsx";
 import React, { useEffect, useMemo, useState } from "react";
-import { useAccount, useChainId, useConnections } from "wagmi";
+import { useConnection, useChainId, useConnections } from "wagmi";
 
 import { BuilderDepositDetail } from "@/components/BuilderDepositDetail";
 import { BuilderFeeWarning } from "@/components/BuilderFeeWarning";
@@ -68,7 +68,7 @@ export const BuilderDepositModal: React.FC<BuilderDepositModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { address } = useAccount();
+  const { address } = useConnection();
   const chainId = useChainId();
   const contractAddress = getBuilderDepositContractAddress(chainId);
   const [currentConnection] = useConnections();

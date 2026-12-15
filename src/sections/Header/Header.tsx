@@ -3,13 +3,13 @@
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import React, { useEffect, useState } from "react";
-import { useAccount, useSwitchChain } from "wagmi";
+import { useConnection, useSwitchChain } from "wagmi";
 
 import { Network } from "@/config/networks";
 import { useAppKitBalanceRefresh } from "@/hooks/useAppKitBalanceRefresh";
 
 const Header: React.FC = () => {
-  const { chainId, isConnected } = useAccount();
+  const { chainId, isConnected } = useConnection();
   const { switchChain } = useSwitchChain();
   const [loaded, setLoaded] = useState<boolean>(false);
   useAppKitBalanceRefresh();

@@ -1,10 +1,10 @@
 import { useEffect } from "react";
-import { useAccount, useBlockNumber } from "wagmi";
+import { useConnection, useBlockNumber } from "wagmi";
 
 import { appKit } from "@/context";
 
 export const useAppKitBalanceRefresh = () => {
-  const { address, chainId } = useAccount();
+  const { address, chainId } = useConnection();
   const { data: blockNumber } = useBlockNumber({
     chainId,
     watch: true,

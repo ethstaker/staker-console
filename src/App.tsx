@@ -2,7 +2,7 @@ import { Box } from "@mui/material";
 import CssBaseline from "@mui/material/CssBaseline";
 import { Fragment, useEffect, useState } from "react";
 import { BrowserRouter, useLocation, useNavigate } from "react-router-dom";
-import { useAccount } from "wagmi";
+import { useConnection } from "wagmi";
 import "@/index.css";
 
 import { ErrorSplash } from "@/components/ErrorSplash";
@@ -25,7 +25,7 @@ const protectedRoutes = [
 ];
 
 function AppContent() {
-  const { isConnected, isConnecting, isDisconnected } = useAccount();
+  const { isConnected, isConnecting, isDisconnected } = useConnection();
   const location = useLocation();
   const navigate = useNavigate();
   const [hasConnected, setHasConnected] = useState<boolean>(false);

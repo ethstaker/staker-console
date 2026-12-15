@@ -1,12 +1,12 @@
 {
   "name": "staker-console",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "Staker Console",
   "engines": {
     "node": ">=24"
   },
-  "license": "GPL-3.0",
+  "license": "GPL-3.0-only",
   "scripts": {
     "dev": "vite --force",
     "build": "tsc && vite build",

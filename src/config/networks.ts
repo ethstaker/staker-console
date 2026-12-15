@@ -39,6 +39,7 @@ const networks: Record<Network, NetworkConfig> = {
     transactionExplorer: "https://etherscan.io/tx/",
     beaconExplorer: "https://beaconcha.in/validator/",
     pendingActionExplorer: "https://pectrified.com/mainnet/validator/",
+    gloasForkEpoch: 505600,
   },
   [Network.Hoodi]: {
     name: "Hoodi",
@@ -56,7 +57,7 @@ const networks: Record<Network, NetworkConfig> = {
     beaconExplorer: "https://dora.hoodi.ethpandaops.io/validator/",
     pendingActionExplorer: "https://pectrified.com/hoodi/validator/",
     builderExplorer: "https://dora.hoodi.ethpandaops.io/builder/",
-    gloasForkEpoch: 132352,
+    gloasForkEpoch: 143616,
   },
 };
 

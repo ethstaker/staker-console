@@ -1,6 +1,6 @@
 import { Box, Typography, Button } from "@mui/material";
 import React, { useState, useMemo } from "react";
-import { useAccount, useConnections } from "wagmi";
+import { useConnection, useConnections } from "wagmi";
 
 import { ExitValidatorTable } from "@/components/ExitValidatorTable";
 import { Meta } from "@/components/Meta";
@@ -16,7 +16,7 @@ import { OfflineMultiModal } from "@/modals/OfflineMulti";
 import { WithdrawalEntry } from "@/types";
 
 const Exit: React.FC = () => {
-  const { address } = useAccount();
+  const { address } = useConnection();
   const [currentConnection] = useConnections();
   const { allowSendMany } = useSendMany();
   const { data: validatorData } = useValidators();

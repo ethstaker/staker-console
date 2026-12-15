@@ -6,6 +6,11 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # typescript-eslint and @eslint-react need TypeScript's JS API, which TS 7 no longer ships.
+      # Remove once typescript-eslint accepts TS 7 as its `typescript` peer.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       build-and-dev:
         patterns:
@@ -34,6 +39,12 @@ updates:
         patterns:
           - "typescript*"
           - "@typescript*"
+      # wagmi pins @wagmi/core exactly; bump them together
+      wagmi:
+        patterns:
+          - "wagmi"
+          - "@wagmi/*"
+          - "viem"
   - package-ecosystem: "github-actions"
     cooldown:
       default-days: 7

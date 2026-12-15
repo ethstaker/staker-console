@@ -1,7 +1,7 @@
-import { useAccount, useCapabilities, useChainId } from "wagmi";
+import { useConnection, useCapabilities, useChainId } from "wagmi";
 
 export const useSendMany = () => {
-  const { connector } = useAccount();
+  const { connector } = useConnection();
   const { data: capabilities, refetch: refetchCapabilities } = useCapabilities({
     scopeKey: connector?.uid,
   });

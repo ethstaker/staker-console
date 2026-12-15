@@ -15,7 +15,7 @@ This project has completed a security audit through Sigma Prime August 2026 that
 
 ## Prerequisites
 
-- Node.js v24 or higher
+- Node.js v26
 - npm or yarn
 - AppKit Project ID
 

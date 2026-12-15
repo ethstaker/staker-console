@@ -12,7 +12,7 @@ import {
   Tooltip,
 } from "@mui/material";
 import React, { useState, useMemo, useEffect } from "react";
-import { useAccount } from "wagmi";
+import { useConnection } from "wagmi";
 
 import { CredentialsTag } from "@/components/CredentialsTag";
 import {
@@ -37,7 +37,7 @@ export const DepositValidatorTable: React.FC<DepositValidatorTableProps> = ({
   onBeginDeposit,
 }) => {
   const [selectedValidators, setSelectedValidators] = useState<string[]>([]);
-  const { address } = useAccount();
+  const { address } = useConnection();
   const {
     balance: currentWalletBalance,
     isLoading: isBalanceLoading,

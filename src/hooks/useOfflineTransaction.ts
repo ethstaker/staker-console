@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { parseTransaction, recoverTransactionAddress } from "viem";
-import { useAccount, useWaitForTransactionReceipt } from "wagmi";
+import { useConnection, useWaitForTransactionReceipt } from "wagmi";
 import { getPublicClient } from "wagmi/actions";
 
 import { wagmiAdapter } from "@/config/appkit";
 import { OfflineTransactionDetails } from "@/types";
 
 export const useOfflineTransaction = () => {
-  const { address } = useAccount();
+  const { address } = useConnection();
   const [txHash, setTxHash] = useState<`0x${string}` | undefined>();
 
   const {

@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { useAccount } from "wagmi";
+import { useConnection } from "wagmi";
 
 import Builders from "@/pages/Builders";
 import Consolidate from "@/pages/Consolidate";
@@ -12,7 +12,7 @@ import Upgrade from "@/pages/Upgrade";
 import Version from "@/pages/Version";
 
 function Pages() {
-  const { isConnected } = useAccount();
+  const { isConnected } = useConnection();
 
   return (
     <Routes>

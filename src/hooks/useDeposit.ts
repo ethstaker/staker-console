@@ -40,7 +40,7 @@ export const useDeposit = () => {
   const [txHash, setTxHash] = useState<`0x${string}` | undefined>();
 
   const {
-    sendTransaction,
+    mutate: sendTransaction,
     isPending: isPendingSignature,
     error: sendError,
     isSuccess: isSendSuccess,

@@ -10,7 +10,7 @@ import { useAppKitBalanceRefresh } from "@/hooks/useAppKitBalanceRefresh";
 
 const Header: React.FC = () => {
   const { chainId, isConnected } = useConnection();
-  const { switchChain } = useSwitchChain();
+  const { mutate: switchChain } = useSwitchChain();
   const [loaded, setLoaded] = useState<boolean>(false);
   useAppKitBalanceRefresh();
 

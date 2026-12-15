@@ -33,7 +33,7 @@ export const useWithdraw = () => {
   const contractAddress = useMemo(() => getContractAddress(chainId), [chainId]);
 
   const {
-    sendTransaction,
+    mutate: sendTransaction,
     isPending: isPendingSignature,
     error: sendError,
     isSuccess: isSendSuccess,

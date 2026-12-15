@@ -81,7 +81,6 @@
   "overrides": {
     "axios": "^1.18.0",
     "ws": "^8.21.0",
-    "unrs-resolver": "1.11.1",
     "compression": "^1.8.2",
     "follow-redirects": "^1.16.2",
     "zod": "^4.6.7"
@@ -90,7 +89,7 @@
     "keccak@3.0.4": true,
     "utf-8-validate@5.0.10": true,
     "bufferutil@4.1.0": true,
-    "unrs-resolver@1.11.1": true,
+    "unrs-resolver@1.13.0": true,
     "fsevents@2.3.3": true,
     "@reown/appkit@2.0.0": true
   }

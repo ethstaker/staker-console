@@ -1,5 +1,5 @@
 import {
-  getAccount,
+  getConnection,
   getPublicClient,
   sendCalls,
   waitForCallsStatus,
@@ -41,7 +41,7 @@ export const useBatchRequest = (type: QueueType, isOpen: boolean) => {
     getFee: async () => (await getQueueByType(type, chainId))?.fee,
     simulate: (requests, fee) =>
       simulateRequestBatch(requests, {
-        account: getAccount(config).address,
+        account: getConnection(config).address,
         contractAddress,
         fee,
         publicClient: getPublicClient(config, { chainId }),

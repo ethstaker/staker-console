@@ -3,14 +3,16 @@
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import React, { useEffect, useState } from "react";
-import { useAccount, useSwitchChain } from "wagmi";
+import { useConnection, useSwitchChain } from "wagmi";
 
 import { Network } from "@/config/networks";
+import { useAppKitBalanceRefresh } from "@/hooks/useAppKitBalanceRefresh";
 
 const Header: React.FC = () => {
-  const { chainId, isConnected } = useAccount();
-  const { switchChain } = useSwitchChain();
+  const { chainId, isConnected } = useConnection();
+  const { mutate: switchChain } = useSwitchChain();
   const [loaded, setLoaded] = useState<boolean>(false);
+  useAppKitBalanceRefresh();
 
   // Checks if the network has changed and will redirect the user to a domain-specific URL if
   // provided via env. We also have to check this network isn't selected on app initialization

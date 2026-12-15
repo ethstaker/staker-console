@@ -8,7 +8,7 @@ import { OfflineConnector } from "@/config/OfflineConnector";
 import { OfflineConnectModal } from "@/modals/OfflineConnect";
 
 export const ConnectWallet = () => {
-  const { connect } = useConnect();
+  const { mutate: connect } = useConnect();
   const chainId = useChainId();
 
   const [showOfflineConnect, setShowOfflineConnect] = useState(false);

@@ -1,6 +1,6 @@
 import { Box, Typography } from "@mui/material";
 import React from "react";
-import { useAccount } from "wagmi";
+import { useConnection } from "wagmi";
 
 import { ConnectWallet } from "@/components/ConnectWallet";
 import { DashboardValidatorsTable } from "@/components/DashboardValidatorsTable";
@@ -10,7 +10,7 @@ import { PendingBalanceCard } from "@/components/PendingBalanceCard";
 import { useValidators } from "@/hooks/useValidators";
 
 const Dashboard: React.FC = () => {
-  const { isConnected } = useAccount();
+  const { isConnected } = useConnection();
   const { data: validatorData } = useValidators();
 
   return (

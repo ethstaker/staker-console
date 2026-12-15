@@ -12,7 +12,7 @@ import { Box, Divider, List, ListItem, ListItemButton } from "@mui/material";
 import clsx from "clsx";
 import React, { Fragment } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useAccount } from "wagmi";
+import { useConnection } from "wagmi";
 
 import { useBuilderSupport } from "@/hooks/useBuilderSupport";
 
@@ -35,7 +35,7 @@ const sidebarItems = [
 const Sidebar: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isConnected } = useAccount();
+  const { isConnected } = useConnection();
   const { isSupported: isBuilderSupported } = useBuilderSupport();
 
   return (

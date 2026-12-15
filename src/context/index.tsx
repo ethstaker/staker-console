@@ -14,7 +14,7 @@ if (!projectId) {
   throw new Error("Project Id is not defined.");
 }
 
-createAppKit({
+export const appKit = createAppKit({
   adapters: [wagmiAdapter],
   projectId,
   networks: networks as [AppKitNetwork, ...AppKitNetwork[]],

@@ -52,7 +52,7 @@ export const useBuilderRequest = () => {
   const approvedFeeLevelRef = useRef<FeeLevel>("normal");
 
   const {
-    sendTransaction,
+    mutate: sendTransaction,
     isPending: isPendingSignature,
     error: sendError,
     reset: resetSendTransaction,

@@ -1,6 +1,6 @@
 import { getPublicClient } from "@wagmi/core";
 import { useState } from "react";
-import { useAccount, useChainId } from "wagmi";
+import { useConnection, useChainId } from "wagmi";
 
 import { config } from "@/config/appkit";
 import { getMulticallContractAddress } from "@/config/networks";
@@ -15,7 +15,7 @@ export type { RejectedDeposit } from "@/utils/depositSimulation";
 
 export const useDepositSimulation = () => {
   const chainId = useChainId();
-  const { address } = useAccount();
+  const { address } = useConnection();
   const [isSimulating, setIsSimulating] = useState(false);
   const [simulationError, setSimulationError] = useState<Error | null>(null);
 

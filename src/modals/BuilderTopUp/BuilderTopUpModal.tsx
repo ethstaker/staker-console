@@ -10,7 +10,7 @@ import {
 } from "@mui/material";
 import BigNumber from "bignumber.js";
 import React, { useMemo, useState } from "react";
-import { useAccount, useConnections } from "wagmi";
+import { useConnection, useConnections } from "wagmi";
 
 import { BuilderFeeWarning } from "@/components/BuilderFeeWarning";
 import { BuilderRequestProgress } from "@/components/BuilderRequestProgress";
@@ -41,7 +41,7 @@ export const BuilderTopUpModal: React.FC<BuilderTopUpModalProps> = ({
   onSuccess,
 }) => {
   const open = !!builder;
-  const { address } = useAccount();
+  const { address } = useConnection();
   const [currentConnection] = useConnections();
   const {
     balance: walletBalance,

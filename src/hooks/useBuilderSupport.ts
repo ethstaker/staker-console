@@ -1,25 +1,29 @@
 import { useChainId } from "wagmi";
 
-import { getGloasForkEpoch } from "@/config/networks";
+import { getGloasForkVersion } from "@/config/networks";
+import { isForkVersionActive } from "@/utils/fork";
 
-import { useCurrentEpoch } from "./useCurrentEpoch";
+import { useForkInfo } from "./useForkInfo";
 
 export const useBuilderSupport = () => {
   const chainId = useChainId();
-  const currentEpoch = useCurrentEpoch();
-  const forkEpoch = getGloasForkEpoch(chainId);
+  const forkVersion = getGloasForkVersion(chainId);
+  const { data, isPending, isLoadingError, refetch } = useForkInfo();
 
-  if (forkEpoch === undefined) {
-    return { forkEpoch, isLoading: false, isSupported: false };
+  if (isPending) {
+    return { isLoading: true, isError: false, isSupported: false, refetch };
   }
 
-  if (currentEpoch === undefined) {
-    return { forkEpoch, isLoading: true, isSupported: false };
+  if (isLoadingError) {
+    return { isLoading: false, isError: true, isSupported: false, refetch };
   }
 
   return {
-    forkEpoch,
     isLoading: false,
-    isSupported: currentEpoch >= forkEpoch,
+    isError: false,
+    refetch,
+    isSupported:
+      !!data?.data &&
+      isForkVersionActive(data.data.current_version, forkVersion),
   };
 };

@@ -22,6 +22,7 @@ const protectedRoutes = [
   "/consolidate",
   "/withdraw",
   "/exit",
+  "/builders",
 ];
 
 function AppContent() {

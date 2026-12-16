@@ -20,7 +20,7 @@ type NetworkConfig = {
   beaconExplorer: string;
   pendingActionExplorer: string;
   builderExplorer?: string;
-  gloasForkEpoch?: number;
+  gloasForkVersion: string; // Used to determine builder support
 };
 
 const networks: Record<Network, NetworkConfig> = {
@@ -39,6 +39,7 @@ const networks: Record<Network, NetworkConfig> = {
     transactionExplorer: "https://etherscan.io/tx/",
     beaconExplorer: "https://beaconcha.in/validator/",
     pendingActionExplorer: "https://pectrified.com/mainnet/validator/",
+    gloasForkVersion: "07000000",
   },
   [Network.Hoodi]: {
     name: "Hoodi",
@@ -56,7 +57,7 @@ const networks: Record<Network, NetworkConfig> = {
     beaconExplorer: "https://dora.hoodi.ethpandaops.io/validator/",
     pendingActionExplorer: "https://pectrified.com/hoodi/validator/",
     builderExplorer: "https://dora.hoodi.ethpandaops.io/builder/",
-    gloasForkEpoch: 132352,
+    gloasForkVersion: "80000910",
   },
 };
 
@@ -125,9 +126,8 @@ export const getBuilderExplorer = (
   chainId: number | undefined,
 ): string | undefined => getNetworkProperty(chainId, "builderExplorer");
 
-export const getGloasForkEpoch = (
-  chainId: number | undefined,
-): number | undefined => getNetworkProperty(chainId, "gloasForkEpoch");
+export const getGloasForkVersion = (chainId: number | undefined): string =>
+  getNetworkProperty(chainId, "gloasForkVersion");
 
 export const getSlotsPerEpoch = (chainId: number | undefined): number =>
   (getNetworkProperty(chainId, "slotsPerEpoch") as number | undefined) ?? 32;

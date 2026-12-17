@@ -27,6 +27,8 @@ export const appKit = createAppKit({
     swaps: false,
     send: false,
   },
+  // Each deployment serves a single chain, so hide AppKit's network switcher.
+  enableNetworkSwitch: false,
   themeMode: "dark",
 });
 

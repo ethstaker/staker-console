@@ -51,12 +51,7 @@ const Header: React.FC = () => {
         </Typography>
       </Box>
       <Box className="flex items-center gap-4">
-        {isConnected && (
-          <>
-            <appkit-network-button />
-            <appkit-account-button />
-          </>
-        )}
+        {isConnected && <appkit-account-button />}
       </Box>
     </Box>
   );

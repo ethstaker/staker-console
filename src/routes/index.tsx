@@ -7,6 +7,7 @@ import Dashboard from "@/pages/Dashboard";
 import Deposit from "@/pages/Deposit";
 import Exit from "@/pages/Exit";
 import PartialWithdraw from "@/pages/PartialWithdraw";
+import PqRegistration from "@/pages/PqRegistration";
 import TopUp from "@/pages/TopUp";
 import Upgrade from "@/pages/Upgrade";
 import Version from "@/pages/Version";
@@ -25,6 +26,14 @@ function Pages() {
           <Route path="/consolidate" element={<Consolidate />} />
           <Route path="/withdraw" element={<PartialWithdraw />} />
           <Route path="/exit" element={<Exit />} />
+          <Route
+            path="/pq-registration"
+            element={<PqRegistration key="validator" role="validator" />}
+          />
+          <Route
+            path="/builders/pq-registration"
+            element={<PqRegistration key="builder" role="builder" />}
+          />
           <Route path="/builders" element={<Builders />} />
         </>
       )}

@@ -12,22 +12,31 @@ const fetchHead = async (apiBaseUrl: string): Promise<HeadResponse> => {
   return response.json();
 };
 
-export const useCurrentEpoch = (): number | undefined => {
+export const useHead = () => {
   const chainId = useChainId();
   const apiBaseUrl = getApiBaseURL(chainId);
-  const slotsPerEpoch = getSlotsPerEpoch(chainId);
 
-  const { data } = useQuery<HeadResponse, Error>({
+  return useQuery<HeadResponse, Error>({
     queryKey: ["head", chainId],
     queryFn: () => fetchHead(apiBaseUrl),
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
+};
 
-  if (!data) {
+export const toEpoch = (
+  head: HeadResponse | undefined,
+  slotsPerEpoch: number,
+): number | undefined => {
+  if (!head) {
     return undefined;
   }
-
-  const slot = Number(data.slot);
+  const slot = Number(head.slot);
   return Number.isFinite(slot) ? Math.floor(slot / slotsPerEpoch) : undefined;
+};
+
+export const useCurrentEpoch = (): number | undefined => {
+  const chainId = useChainId();
+  const { data } = useHead();
+  return toEpoch(data, getSlotsPerEpoch(chainId));
 };

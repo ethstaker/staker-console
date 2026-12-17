@@ -1,4 +1,12 @@
-import { Box, CircularProgress, Link, Typography } from "@mui/material";
+import { Warning } from "@mui/icons-material";
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Link,
+  Typography,
+} from "@mui/material";
 import React from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { useChainId } from "wagmi";
@@ -16,19 +24,6 @@ const BuildersOverview: React.FC = () => {
 
   return (
     <>
-      <Box className="mb-6">
-        <InfoBox title="For block builders" type="info">
-          Builders are a separate role from validators. They hold a balance on
-          the beacon chain that pays proposers for the blocks they win, and
-          their deposits, payments and exits follow their own rules. Running a
-          validator never requires a builder, even if you build your own blocks.
-          To manage validators, use the{" "}
-          <Link component={RouterLink} to="/dashboard">
-            Dashboard
-          </Link>{" "}
-          instead.
-        </InfoBox>
-      </Box>
       <Box className="mb-8 flex flex-row gap-6">
         <Box className="flex-1">
           <MetricCard
@@ -60,7 +55,7 @@ const BuildersOverview: React.FC = () => {
 
 const Builders: React.FC = () => {
   const chainId = useChainId();
-  const { forkEpoch, isLoading, isSupported } = useBuilderSupport();
+  const { isLoading, isError, isSupported, refetch } = useBuilderSupport();
 
   return (
     <>
@@ -70,11 +65,39 @@ const Builders: React.FC = () => {
           Builders
         </Typography>
       </Box>
+      <Box className="mb-6">
+        <InfoBox title="For block builders" type="info">
+          Builders are a separate role from validators. They hold a balance on
+          the beacon chain that pays proposers for the blocks they win, and
+          their deposits, payments and exits follow their own rules. Running a
+          validator never requires a builder, even if you build your own blocks.
+          To manage validators, use the{" "}
+          <Link component={RouterLink} to="/dashboard">
+            Dashboard
+          </Link>{" "}
+          instead.
+        </InfoBox>
+      </Box>
 
       {isLoading ? (
         <Box className="mt-4 flex justify-center">
           <CircularProgress />
         </Box>
+      ) : isError ? (
+        <Alert
+          className="my-6 rounded-xl bg-error/50 text-white"
+          severity="error"
+          variant="filled"
+          icon={<Warning />}
+          action={
+            <Button color="inherit" size="small" onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
+        >
+          Unable to check whether builders are available on{" "}
+          {getChainName(chainId)}. Please try again.
+        </Alert>
       ) : isSupported ? (
         <BuildersOverview />
       ) : (
@@ -84,10 +107,7 @@ const Builders: React.FC = () => {
           </Typography>
           <Typography className="max-w-md text-secondaryText">
             Builder deposits, top-ups and exits become available on{" "}
-            {getChainName(chainId)} with the Glamsterdam hard fork
-            {forkEpoch === undefined
-              ? ", which has not been scheduled yet."
-              : ` at epoch ${forkEpoch}.`}
+            {getChainName(chainId)} with the Glamsterdam hard fork.
           </Typography>
         </Box>
       )}

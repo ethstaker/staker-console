@@ -14,8 +14,6 @@ import React, { Fragment } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useConnection } from "wagmi";
 
-import { useBuilderSupport } from "@/hooks/useBuilderSupport";
-
 const sidebarItems = [
   { name: "Dashboard", icon: DashboardIcon, path: "/dashboard" },
   { name: "Deposit", icon: AddIcon, path: "/deposit" },
@@ -28,7 +26,7 @@ const sidebarItems = [
     name: "Builders",
     icon: BuildersIcon,
     path: "/builders",
-    requiresBuilderSupport: true,
+    hasDivider: true,
   },
 ];
 
@@ -36,7 +34,6 @@ const Sidebar: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { isConnected } = useConnection();
-  const { isSupported: isBuilderSupported } = useBuilderSupport();
 
   return (
     <Box className="flex h-full w-20 flex-col border-r border-divider bg-background">
@@ -60,37 +57,35 @@ const Sidebar: React.FC = () => {
       </Box>
 
       <List className="flex flex-col overflow-y-auto p-1">
-        {sidebarItems
-          .filter((item) => !item.requiresBuilderSupport || isBuilderSupported)
-          .map((item) => {
-            const Icon = item.icon;
-            const isActive = location.pathname === item.path;
-            const isDashboard = item.path === "/dashboard";
-            const isEnabled = isDashboard || isConnected;
+        {sidebarItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = location.pathname === item.path;
+          const isDashboard = item.path === "/dashboard";
+          const isEnabled = isDashboard || isConnected;
 
-            return (
-              <Fragment key={item.name}>
-                {item.requiresBuilderSupport && (
-                  <Divider className="mx-2 mb-3 mt-1 border-b-2 border-secondaryText/40" />
-                )}
-                <ListItem className="mb-2 p-0">
-                  <ListItemButton
-                    className={clsx(
-                      "flex min-h-14 flex-col items-center justify-center gap-2 px-2 py-4",
-                      isActive ? "text-primary" : "text-secondaryText",
-                    )}
-                    onClick={() => navigate(item.path)}
-                    disabled={!isEnabled}
-                  >
-                    <Icon className="text-lg" />
-                    <Box className="text-center text-2xs" component="span">
-                      {item.name}
-                    </Box>
-                  </ListItemButton>
-                </ListItem>
-              </Fragment>
-            );
-          })}
+          return (
+            <Fragment key={item.name}>
+              {item.hasDivider && (
+                <Divider className="mx-2 mb-3 mt-1 border-b-2 border-secondaryText/40" />
+              )}
+              <ListItem className="mb-2 p-0">
+                <ListItemButton
+                  className={clsx(
+                    "flex min-h-14 flex-col items-center justify-center gap-2 px-2 py-4",
+                    isActive ? "text-primary" : "text-secondaryText",
+                  )}
+                  onClick={() => navigate(item.path)}
+                  disabled={!isEnabled}
+                >
+                  <Icon className="text-lg" />
+                  <Box className="text-center text-2xs" component="span">
+                    {item.name}
+                  </Box>
+                </ListItemButton>
+              </ListItem>
+            </Fragment>
+          );
+        })}
       </List>
     </Box>
   );

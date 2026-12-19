@@ -14,6 +14,9 @@ vi.mock("react", () => ({
   useState: (value: unknown) => [value, mocks.setState],
 }));
 
+// Keep background receipt queries out of these pre-signing tests.
+vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({}) }));
+
 vi.mock("@/config/appkit", () => ({
   config: {},
 }));
@@ -65,22 +68,42 @@ describe("single request fee limits", () => {
     );
   });
 
-  it("allows fees at or below the approved maximum", async () => {
-    mocks.queue.mockResolvedValue({ length: 0n, fee: 10n });
-
-    await useWithdraw(10n).sendWithdraw(pubkey, "0");
-    await useConsolidate(10n).sendConsolidate(pubkey, pubkey);
-
-    expect(mocks.send).toHaveBeenCalledTimes(2);
-    expect(mocks.send).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ value: 10n }),
-      expect.any(Object),
-    );
-    expect(mocks.send).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ value: 10n }),
-      expect.any(Object),
-    );
+  it("shows both exact fees when they differ by one wei", async () => {
+    const limit = 11_049_088_412_047_010n;
+    mocks.queue.mockResolvedValue({ length: 0n, fee: limit + 1n });
+    await useWithdraw(limit).sendWithdraw(pubkey, "0");
+    await useConsolidate(limit).sendConsolidate(pubkey, pubkey);
+    expect(mocks.send).not.toHaveBeenCalled();
+    for (const type of ["withdrawal", "consolidation"]) {
+      expect(mocks.setState).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining(
+            `${type} fee (0.011049088412047011 ETH) exceeds your approved maximum (0.01104908841204701 ETH)`,
+          ),
+        }),
+      );
+    }
   });
+
+  it.each([9n, 10n])(
+    "sends the current fee of %s wei within a 10 wei limit",
+    async (fee) => {
+      mocks.queue.mockResolvedValue({ length: 0n, fee });
+
+      await useWithdraw(10n).sendWithdraw(pubkey, "0");
+      await useConsolidate(10n).sendConsolidate(pubkey, pubkey);
+
+      expect(mocks.send).toHaveBeenCalledTimes(2);
+      expect(mocks.send).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ value: fee }),
+        expect.any(Object),
+      );
+      expect(mocks.send).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ value: fee }),
+        expect.any(Object),
+      );
+    },
+  );
 });

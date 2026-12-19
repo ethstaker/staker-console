@@ -1,5 +1,6 @@
 import { GetPublicClientReturnType } from "@wagmi/core";
 import BigNumber from "bignumber.js";
+import { formatEther, formatGwei } from "viem";
 
 import { Queue } from "@/types";
 
@@ -87,6 +88,13 @@ export const isFeeLevelHigher = (level: FeeLevel, than: FeeLevel): boolean =>
   FEE_LEVEL_RANK[level] > FEE_LEVEL_RANK[than];
 
 const GWEI = 10n ** 9n;
+
+// Approval and comparison messages must distinguish fees even one wei apart.
+export const formatExactFee = (fee: bigint): string => {
+  if (fee < GWEI) return `${fee} wei`;
+  if (fee <= 100000n * GWEI) return `${formatGwei(fee)} Gwei`;
+  return `${formatEther(fee)} ETH`;
+};
 
 export const formatFee = (fee: bigint): string => {
   if (fee < GWEI) {

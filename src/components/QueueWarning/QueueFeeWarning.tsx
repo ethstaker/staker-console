@@ -2,7 +2,7 @@ import { Typography } from "@mui/material";
 import React from "react";
 
 import { WarningAlert } from "@/components/WarningAlert";
-import { formatFee, getFeeLevel } from "@/utils/queue";
+import { formatExactFee, formatFee, getFeeLevel } from "@/utils/queue";
 
 interface QueueFeeWarningProps {
   children?: React.ReactNode;
@@ -32,7 +32,7 @@ export const QueueFeeWarning = ({
     return (
       <WarningAlert title={`Unusually high ${type} fee`} type="error">
         <Typography className="mb-3 text-sm text-white">
-          The current {type} fee is {formatFee(fee)}
+          The current {type} fee is {formatExactFee(fee)}
           {total}, well above the normal range. This is caused by an unusually
           long queue and we recommend waiting until the queue processes before
           continuing.
@@ -46,7 +46,7 @@ export const QueueFeeWarning = ({
     <WarningAlert title={`High ${type} fee`} type="warning">
       <Typography className="text-sm text-white">
         The {type} queue is longer than normal due to an unusually high volume
-        of requests. The current fee is {formatFee(fee)}
+        of requests. The current fee is {formatExactFee(fee)}
         {total}. We recommend waiting until the queue processes.
       </Typography>
       {children}

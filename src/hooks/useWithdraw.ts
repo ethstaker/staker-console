@@ -13,7 +13,7 @@ import {
   resetUnsignedTx,
   UnsignedTxRequest,
 } from "@/utils/offline";
-import { formatFee } from "@/utils/queue";
+import { formatExactFee } from "@/utils/queue";
 import {
   generateWithdrawalCalldata,
   getContractAddress,
@@ -73,7 +73,7 @@ export const useWithdraw = (maxFee: bigint) => {
     if (queue.fee > maxFee) {
       setQueueError(
         new Error(
-          `The current withdrawal fee (${formatFee(queue.fee)}) exceeds your approved maximum (${formatFee(maxFee)}). Close this dialog and review the updated fee.`,
+          `The current withdrawal fee (${formatExactFee(queue.fee)}) exceeds your approved maximum (${formatExactFee(maxFee)}). Close this dialog and review the updated fee.`,
         ),
       );
       return;

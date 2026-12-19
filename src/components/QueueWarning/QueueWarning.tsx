@@ -11,7 +11,7 @@ import { useChainId } from "wagmi";
 
 import { WarningAlert } from "@/components/WarningAlert";
 import { QueueType } from "@/types";
-import { formatFee, getFeeLevel } from "@/utils/queue";
+import { formatExactFee, getFeeLevel } from "@/utils/queue";
 import { getQueueByType } from "@/utils/queueType";
 
 import { QueueFeeWarning } from "./QueueFeeWarning";
@@ -92,7 +92,7 @@ export const QueueWarning = ({ type, onApprovedFee }: QueueWarningProps) => {
           component="span"
           className="font-mono text-sm font-semibold text-white"
         >
-          {formatFee(queue.fee)}
+          {formatExactFee(queue.fee)}
         </Typography>
       </Typography>
       <QueueFeeWarning fee={queue.fee} type={type}>

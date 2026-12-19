@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   FEE_CONFIRM_THRESHOLD,
   FEE_WARNING_THRESHOLD,
+  formatExactFee,
   formatFee,
   getFeeLevel,
   getQueue,
@@ -257,6 +258,19 @@ describe("getFeeLevel", () => {
 
   it("is excessive above the confirm threshold", () => {
     expect(getFeeLevel(FEE_CONFIRM_THRESHOLD + 1n)).toBe("excessive");
+  });
+});
+
+describe("formatExactFee", () => {
+  it("preserves every wei of the approved maximum", () => {
+    expect(formatExactFee(1n)).toBe("1 wei");
+    expect(formatExactFee(1_234_567_890n)).toBe("1.23456789 Gwei");
+    expect(formatExactFee(11_049_088_412_047_010n)).toBe(
+      "0.01104908841204701 ETH",
+    );
+    expect(formatExactFee(11_049_088_412_047_011n)).toBe(
+      "0.011049088412047011 ETH",
+    );
   });
 });
 

@@ -18,7 +18,7 @@ import {
   resetUnsignedTx,
   UnsignedTxRequest,
 } from "@/utils/offline";
-import { formatFee } from "@/utils/queue";
+import { formatExactFee } from "@/utils/queue";
 
 export const useConsolidate = (maxFee: bigint) => {
   const chainId = useChainId();
@@ -74,7 +74,7 @@ export const useConsolidate = (maxFee: bigint) => {
     if (queue.fee > maxFee) {
       setQueueError(
         new Error(
-          `The current consolidation fee (${formatFee(queue.fee)}) exceeds your approved maximum (${formatFee(maxFee)}). Close this dialog and review the updated fee.`,
+          `The current consolidation fee (${formatExactFee(queue.fee)}) exceeds your approved maximum (${formatExactFee(maxFee)}). Close this dialog and review the updated fee.`,
         ),
       );
       return;

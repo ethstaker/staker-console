@@ -8,7 +8,12 @@ import {
   getForkVersion,
   getMulticallContractAddress,
 } from "@/config/networks";
-import { DepositData, MulticallData, OfflineTransactionDetails } from "@/types";
+import {
+  DepositData,
+  MulticallData,
+  OfflineTransactionDetails,
+  SubmittedTransaction,
+} from "@/types";
 import { ChainMismatchError, getContractAddress } from "@/utils/deposit";
 import {
   beginUnsignedTxRequest,
@@ -34,7 +39,7 @@ export const useDeposit = () => {
     OfflineTransactionDetails | undefined
   >();
   const [offlineError, setOfflineError] = useState<Error | undefined>();
-  const [txHash, setTxHash] = useState<`0x${string}` | undefined>();
+  const [submission, setSubmission] = useState<SubmittedTransaction>();
 
   const {
     mutate: sendTransaction,
@@ -50,7 +55,7 @@ export const useDeposit = () => {
     receiptHash,
     isConfirmed,
     isPendingConfirmation,
-  } = useReceipt(txHash);
+  } = useReceipt(submission);
 
   const buildTransaction = (depositData: DepositData[]) => {
     const calls: MulticallData[] = depositData.map((data) => ({
@@ -90,7 +95,7 @@ export const useDeposit = () => {
     setCalldataError(null);
     setOfflineData(undefined);
     setOfflineError(undefined);
-    setTxHash(undefined);
+    setSubmission(undefined);
 
     const expectedForkVersion = getForkVersion(chainId);
     const mismatched = depositData.find(
@@ -133,19 +138,22 @@ export const useDeposit = () => {
       }
     }
 
-    sendTransaction(transaction, {
-      onSuccess: (hash) => {
-        // Avoid setting the hash when using the offline connect to prevent polling for transaction confirmation
-        if (!isOffline) {
-          setTxHash(hash);
-        }
+    sendTransaction(
+      { ...transaction, chainId },
+      {
+        onSuccess: (hash) => {
+          // Avoid setting the hash when using the offline connect to prevent polling for transaction confirmation
+          if (!isOffline) {
+            setSubmission({ hash, chainId });
+          }
+        },
+        onError: (e) => {
+          if (unsignedTxRequest) {
+            rejectUnsignedTx(unsignedTxRequest.token, e);
+          }
+        },
       },
-      onError: (e) => {
-        if (unsignedTxRequest) {
-          rejectUnsignedTx(unsignedTxRequest.token, e);
-        }
-      },
-    });
+    );
 
     if (unsignedTxRequest) {
       try {
@@ -165,7 +173,7 @@ export const useDeposit = () => {
     setCalldataError(null);
     setOfflineData(undefined);
     setOfflineError(undefined);
-    setTxHash(undefined);
+    setSubmission(undefined);
     resetSendTransaction();
     resetUnsignedTx();
   };
@@ -176,13 +184,14 @@ export const useDeposit = () => {
       sendError ??
       ((chainMismatchError ?? calldataError) as unknown as typeof sendError),
     isConfirmed,
-    isPendingConfirmation: isPendingConfirmation && !!txHash,
-    isPendingSignature: isPendingSignature || !txHash,
+    isPendingConfirmation: isPendingConfirmation && !!submission,
+    isPendingSignature: isPendingSignature || !submission,
     isSendSuccess,
     offlineData,
     offlineError,
     reset,
     txHash: receiptHash,
+    txChainId: submission?.chainId,
     checkStatus,
     writeDeposit,
   };

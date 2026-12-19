@@ -44,6 +44,7 @@ export const DepositProgressModal: React.FC<DepositProgressModalProps> = ({
     offlineError,
     reset,
     sendError,
+    txChainId,
     txHash,
   } = useDeposit();
   const {
@@ -224,7 +225,9 @@ export const DepositProgressModal: React.FC<DepositProgressModalProps> = ({
 
               {undepositedNotice}
 
-              {isConfirmed && txHash && <ProgressModalSuccess hash={txHash} />}
+              {isConfirmed && txHash && (
+                <ProgressModalSuccess chainId={txChainId} hash={txHash} />
+              )}
 
               {isConfirmed && (
                 <WarningAlert>

@@ -39,7 +39,12 @@ import { useBuilderLookup } from "@/hooks/useBuilderLookup";
 import { useBuilderRequest } from "@/hooks/useBuilderRequest";
 import { useConnectedBalance } from "@/hooks/useConnectedBalance";
 import { BaseDialog } from "@/modals/BaseDialog";
-import { BuilderStatus, DepositData, TransactionState } from "@/types";
+import {
+  BuilderStatus,
+  DepositData,
+  SubmittedTransaction,
+  TransactionState,
+} from "@/types";
 import { verifyBuilderDepositFile } from "@/utils/deposit";
 
 interface BuilderDepositModalProps {
@@ -84,7 +89,9 @@ export const BuilderDepositModal: React.FC<BuilderDepositModalProps> = ({
   const [states, setStates] = useState<TransactionState[]>([]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
-  const [txHashes, setTxHashes] = useState<(`0x${string}` | undefined)[]>([]);
+  const [submissions, setSubmissions] = useState<
+    (SubmittedTransaction | undefined)[]
+  >([]);
   const [errors, setErrors] = useState<(string | undefined)[]>([]);
 
   const isOffline = currentConnection?.connector?.id === "offline";
@@ -165,9 +172,13 @@ export const BuilderDepositModal: React.FC<BuilderDepositModalProps> = ({
       index === activeIndex ? state : current,
     );
     setStates(nextStates);
-    setTxHashes((current) =>
-      current.map((hash, index) =>
-        index === activeIndex ? request.txHash : hash,
+    setSubmissions((current) =>
+      current.map((tx, index) =>
+        index === activeIndex &&
+        request.txHash &&
+        request.txChainId !== undefined
+          ? { hash: request.txHash, chainId: request.txChainId }
+          : tx,
       ),
     );
     setErrors((current) =>
@@ -199,7 +210,7 @@ export const BuilderDepositModal: React.FC<BuilderDepositModalProps> = ({
   const onFileUploaded = (data: DepositData[]) => {
     setDeposits(data);
     setStates(data.map(() => TransactionState.pending));
-    setTxHashes(data.map(() => undefined));
+    setSubmissions(data.map(() => undefined));
     setErrors(data.map(() => undefined));
     setStep(DepositStep.review);
   };
@@ -215,7 +226,7 @@ export const BuilderDepositModal: React.FC<BuilderDepositModalProps> = ({
       return;
     }
     if (request.txHash) {
-      request.checkStatus();
+      request.checkStatus?.();
       return;
     }
     request.reset();
@@ -223,7 +234,7 @@ export const BuilderDepositModal: React.FC<BuilderDepositModalProps> = ({
   };
 
   const retrySkipped = (index: number) => {
-    if (txHashes[index]) {
+    if (submissions[index]) {
       return;
     }
     setStates((current) =>
@@ -261,7 +272,7 @@ export const BuilderDepositModal: React.FC<BuilderDepositModalProps> = ({
     setStep(DepositStep.upload);
     setDeposits([]);
     setStates([]);
-    setTxHashes([]);
+    setSubmissions([]);
     setErrors([]);
     setActiveIndex(null);
     setExpandedIndex(null);
@@ -566,13 +577,24 @@ export const BuilderDepositModal: React.FC<BuilderDepositModalProps> = ({
                           contractAddress={contractAddress}
                           error={isActive ? activeErrorMessage : errors[index]}
                           isLast={isLast}
-                          onRetry={() =>
-                            isActive ? retry() : retrySkipped(index)
+                          onRetry={
+                            isActive
+                              ? request.txHash
+                                ? request.checkStatus
+                                : retry
+                              : () => retrySkipped(index)
                           }
                           onSkip={() => advance(TransactionState.skip)}
                           pubkey={deposit.pubkey}
                           state={state}
-                          txHash={isActive ? request.txHash : txHashes[index]}
+                          txChainId={
+                            isActive
+                              ? request.txChainId
+                              : submissions[index]?.chainId
+                          }
+                          txHash={
+                            isActive ? request.txHash : submissions[index]?.hash
+                          }
                         >
                           {isActive && request.feeReview !== undefined && (
                             <QueueFeeWarning

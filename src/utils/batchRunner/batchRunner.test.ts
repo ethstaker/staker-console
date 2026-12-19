@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TransactionState } from "@/types";
+import { FinalReceiptError, TransactionState } from "@/types";
 import { BatchRequest, resetBundleSizeLimit } from "@/utils/requestSimulation";
 
 import {
@@ -24,6 +24,7 @@ const setup = (overrides: Partial<BatchRunnerDeps> = {}) => {
   let sent = 0;
 
   const deps: BatchRunnerDeps = {
+    chainId: 1,
     getFee: vi.fn(async () => 1n),
     simulate: vi.fn(async (requests: BatchRequest[]) => ({
       validRequests: requests,
@@ -202,6 +203,54 @@ describe("BatchRunner", () => {
     await vi.waitFor(() => expect(snapshot().isRunning).toBe(false));
     expect(states(snapshot())).toEqual([TransactionState.success]);
     expect(deps.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps checking the submitting chain when the wallet changes networks", async () => {
+    const { deps } = setup();
+    const original = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("RPC offline"))
+      .mockResolvedValueOnce({ status: "success", txHash: "0xabc" });
+    const other = vi.fn();
+    let active = { ...deps, waitForStatus: original };
+    let latest = EMPTY_SNAPSHOT;
+    const runner = new BatchRunner(
+      () => active,
+      (s) => {
+        latest = s;
+      },
+    );
+    runner.start(makeRequests(1), 10n);
+    await vi.waitFor(() => expect(latest.bundles[0].canCheckStatus).toBe(true));
+    active = { ...deps, chainId: 560048, waitForStatus: other };
+    runner.respond("checkStatus");
+    await vi.waitFor(() => expect(latest.isRunning).toBe(false));
+    expect(latest.bundles[0].txChainId).toBe(1);
+    expect(original).toHaveBeenCalledTimes(2);
+    expect(other).not.toHaveBeenCalled();
+    expect(deps.send).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a mined failure visible without offering another check or resend", async () => {
+    const error = new FinalReceiptError(
+      "Transaction reverted on-chain.",
+      "0xabc",
+    );
+    const { deps, runner, snapshot } = setup({
+      waitForStatus: vi.fn().mockRejectedValue(error),
+    });
+    runner.start(makeRequests(1), 10n);
+    await vi.waitFor(() => expect(snapshot().isAwaitingUser).toBe(true));
+    expect(snapshot().bundles[0]).toMatchObject({
+      canCheckStatus: false,
+      error,
+      txHash: "0xabc",
+    });
+    runner.respond("skip");
+    await vi.waitFor(() => expect(snapshot().isRunning).toBe(false));
+    runner.retrySkipped(0);
+    expect(snapshot().isRunning).toBe(false);
+    expect(deps.send).toHaveBeenCalledOnce();
   });
 
   it("does not ask the wallet to sign while paused", async () => {

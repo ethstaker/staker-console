@@ -7,7 +7,7 @@ interface ConfirmingProps {
   confirmingMessage: string;
   hash?: string;
   isWaiting?: boolean;
-  onCheckStatus: () => void;
+  onCheckStatus?: () => void;
   success: boolean;
   waitingMessage: string;
 }
@@ -26,7 +26,7 @@ export const ProgressModalConfirming = ({
     <>
       {hash && !success && (
         <Typography className="mb-2 break-all font-mono text-xs text-secondaryText">
-          Submitted transaction: {hash}
+          Transaction hash: {hash}
         </Typography>
       )}
       {success ? (
@@ -57,10 +57,12 @@ export const ProgressModalConfirming = ({
             <Box className="flex gap-4">
               <PriorityHigh className="text-error" />
               <Typography className="font-medium text-white">
-                There was an error confirming the transaction
+                {onCheckStatus
+                  ? "Unable to confirm the transaction"
+                  : "Transaction unsuccessful"}
               </Typography>
             </Box>
-            {hash && (
+            {hash && onCheckStatus && (
               <Button
                 color="primary"
                 size="small"

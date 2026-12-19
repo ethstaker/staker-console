@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useChainId, useConnections, useSendTransaction } from "wagmi";
 
-import { OfflineTransactionDetails } from "@/types";
+import { useReceipt } from "@/hooks/useReceipt";
+import { OfflineTransactionDetails, SubmittedTransaction } from "@/types";
 import {
   beginUnsignedTxRequest,
   rejectUnsignedTx,
@@ -14,8 +15,6 @@ import {
   getWithdrawalQueue,
 } from "@/utils/withdraw";
 
-import { useReceipt } from "./useReceipt";
-
 export const useWithdraw = () => {
   const chainId = useChainId();
   const [currentConnection] = useConnections();
@@ -23,7 +22,7 @@ export const useWithdraw = () => {
     OfflineTransactionDetails | undefined
   >();
   const [offlineError, setOfflineError] = useState<Error | undefined>();
-  const [txHash, setTxHash] = useState<`0x${string}` | undefined>();
+  const [submission, setSubmission] = useState<SubmittedTransaction>();
   const [queueError, setQueueError] = useState<Error | undefined>();
   const [hasStarted, setHasStarted] = useState(false);
 
@@ -43,12 +42,12 @@ export const useWithdraw = () => {
     receiptHash,
     isConfirmed,
     isPendingConfirmation,
-  } = useReceipt(txHash);
+  } = useReceipt(submission);
 
   const sendWithdraw = async (pubkey: `0x${string}`, amount: string) => {
     setOfflineData(undefined);
     setOfflineError(undefined);
-    setTxHash(undefined);
+    setSubmission(undefined);
     setQueueError(undefined);
     setHasStarted(true);
     const queue = await getWithdrawalQueue(chainId);
@@ -76,6 +75,7 @@ export const useWithdraw = () => {
 
     sendTransaction(
       {
+        chainId,
         to: contractAddress,
         value: queue.fee,
         data: generateWithdrawalCalldata(pubkey, amount),
@@ -84,7 +84,7 @@ export const useWithdraw = () => {
         onSuccess: (hash) => {
           // Avoid setting the hash when using the offline connect to prevent polling for transaction confirmation
           if (!isOffline) {
-            setTxHash(hash);
+            setSubmission({ hash, chainId });
           }
         },
         onError: (e) => {
@@ -111,7 +111,7 @@ export const useWithdraw = () => {
   const reset = () => {
     setOfflineData(undefined);
     setOfflineError(undefined);
-    setTxHash(undefined);
+    setSubmission(undefined);
     setQueueError(undefined);
     setHasStarted(false);
     resetSendTransaction();
@@ -123,9 +123,9 @@ export const useWithdraw = () => {
     contractAddress,
     sendError,
     isConfirmed,
-    isPendingConfirmation: isPendingConfirmation && !!txHash,
+    isPendingConfirmation: isPendingConfirmation && !!submission,
     isPendingSignature:
-      hasStarted && (isPendingSignature || !txHash) && !queueError,
+      hasStarted && (isPendingSignature || !submission) && !queueError,
     isSendSuccess,
     offlineData,
     offlineError,
@@ -133,6 +133,7 @@ export const useWithdraw = () => {
     reset,
     sendWithdraw,
     txHash: receiptHash,
+    txChainId: submission?.chainId,
     checkStatus,
   };
 };

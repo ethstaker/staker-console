@@ -1,7 +1,7 @@
 import { Box, Button, Typography } from "@mui/material";
 
 import { ExplorerLink } from "@/components/ExplorerLink";
-import { Transaction, TransactionState } from "@/types";
+import { FinalReceiptError, Transaction, TransactionState } from "@/types";
 
 interface TransactionDetailParams {
   type: string;
@@ -20,6 +20,8 @@ export const TransactionDetail = ({
   isLast = false,
   transaction,
 }: TransactionDetailParams) => {
+  const finalFailure =
+    transaction.confirmationError instanceof FinalReceiptError;
   return (
     <Box
       sx={{
@@ -58,7 +60,7 @@ export const TransactionDetail = ({
             {transaction.state === TransactionState.success &&
               "✓ Transaction confirmed!"}
             {transaction.state === TransactionState.error &&
-              (transaction.txHash
+              (transaction.txHash && !finalFailure
                 ? "Check transaction status"
                 : "✗ Transaction failed")}
           </Typography>
@@ -88,7 +90,8 @@ export const TransactionDetail = ({
           </Typography>
           <Typography className="break-all font-mono text-xs text-white">
             <ExplorerLink
-              hash={transaction.txHash as `0x${string}`}
+              chainId={transaction.txChainId}
+              hash={transaction.txHash}
               type="transaction"
             />
           </Typography>
@@ -134,17 +137,19 @@ export const TransactionDetail = ({
               Skip
             </Button>
 
-            <Button
-              color="primary"
-              size="small"
-              variant="outlined"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleRetry(transaction.validator.pubkey);
-              }}
-            >
-              {transaction.txHash ? "Check status" : "Retry"}
-            </Button>
+            {!finalFailure && (
+              <Button
+                color="primary"
+                size="small"
+                variant="outlined"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleRetry(transaction.validator.pubkey);
+                }}
+              >
+                {transaction.txHash ? "Check status" : "Retry"}
+              </Button>
+            )}
           </Box>
         </Box>
       )}

@@ -8,7 +8,7 @@ import {
   ProgressModalConfirming,
   ProgressModalSuccess,
 } from "@/modals/ProgressModal";
-import { OfflineTransactionDetails } from "@/types";
+import { FinalReceiptError, OfflineTransactionDetails } from "@/types";
 
 interface OfflineProgressProps {
   offlineData?: OfflineTransactionDetails;
@@ -35,6 +35,7 @@ export const OfflineProgress = ({
     isConfirmed,
     reset,
     submitTransaction,
+    txChainId,
     txHash,
   } = useOfflineTransaction();
 
@@ -121,12 +122,14 @@ export const OfflineProgress = ({
           </Box>
           {txHash ? (
             <>
-              {txError && !isConfirmed && (
-                <Typography role="alert" className="text-sm text-warning">
-                  Broadcast was not acknowledged. Check the transaction hash
-                  before trying again.
-                </Typography>
-              )}
+              {txError &&
+                !isConfirmed &&
+                !(confirmError instanceof FinalReceiptError) && (
+                  <Typography role="alert" className="text-sm text-warning">
+                    Broadcast was not acknowledged. Check the transaction hash
+                    before trying again.
+                  </Typography>
+                )}
               <ProgressModalConfirming
                 confirmationError={confirmError}
                 confirmedMessage="Transaction confirmed"
@@ -137,7 +140,9 @@ export const OfflineProgress = ({
                 waitingMessage="Waiting for signature"
               />
 
-              {isConfirmed && <ProgressModalSuccess hash={txHash} />}
+              {isConfirmed && (
+                <ProgressModalSuccess chainId={txChainId} hash={txHash} />
+              )}
             </>
           ) : (
             <>

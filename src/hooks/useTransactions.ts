@@ -7,7 +7,8 @@ interface useTransactionsParams<T extends Transaction> {
   open: boolean;
   processTransaction: (tx: T) => void;
   isConfirmed: boolean;
-  checkStatus: () => void;
+  checkStatus?: () => void;
+  txChainId?: number;
   queueError?: Error;
   confirmError: Error | null;
   sendError: SendTransactionErrorType | null;
@@ -28,6 +29,7 @@ export const useTransactions = <T extends Transaction>({
   confirmError,
   sendError,
   txHash,
+  txChainId,
   reset,
   setExpandedValidator,
 }: useTransactionsParams<T>) => {
@@ -107,6 +109,7 @@ export const useTransactions = <T extends Transaction>({
             ...tx,
             state: newState,
             txHash: txHash ?? tx.txHash,
+            txChainId: txChainId ?? tx.txChainId,
             signingError:
               sendError ||
               (queueError as unknown as SendTransactionErrorType) ||
@@ -123,6 +126,7 @@ export const useTransactions = <T extends Transaction>({
     sendError,
     confirmError,
     txHash,
+    txChainId,
     hasStartedTransaction,
     isProcessing,
     processingIndex,
@@ -243,6 +247,7 @@ export const useTransactions = <T extends Transaction>({
     }
     if (transactions[index].txHash) {
       if (
+        !checkStatus ||
         index !== processingIndex ||
         transactions[index].state !== TransactionState.error
       ) {

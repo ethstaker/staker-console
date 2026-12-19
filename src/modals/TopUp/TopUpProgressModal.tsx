@@ -45,6 +45,7 @@ export const TopUpProgressModal: React.FC<TopUpProgressModalProps> = ({
     offlineError,
     reset,
     sendError,
+    txChainId,
     txHash,
   } = useDeposit();
   const {
@@ -195,7 +196,9 @@ export const TopUpProgressModal: React.FC<TopUpProgressModalProps> = ({
                 waitingMessage="Waiting for signature"
               />
 
-              {isConfirmed && txHash && <ProgressModalSuccess hash={txHash} />}
+              {isConfirmed && txHash && (
+                <ProgressModalSuccess chainId={txChainId} hash={txHash} />
+              )}
             </Box>
           </Box>
         ))}

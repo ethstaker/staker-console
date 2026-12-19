@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { ExplorerLink } from "@/components/ExplorerLink";
 import { QueueFeeWarning } from "@/components/QueueWarning";
 import { BatchBundleView } from "@/hooks/useBatchRequest";
-import { QueueType, TransactionState } from "@/types";
+import { FinalReceiptError, QueueType, TransactionState } from "@/types";
 import { formatFee } from "@/utils/queue";
 
 interface BatchTransactionDetailProps {
@@ -80,9 +80,11 @@ export const BatchTransactionDetail = ({
         <Box>
           <Typography className="text-xs text-secondaryText">Status</Typography>
           <Typography className="text-sm text-white">
-            {bundle.state === TransactionState.skip && bundle.canCheckStatus
-              ? "Skipped after submission. Check your wallet for confirmation."
-              : STATUS_TEXT[bundle.state]}
+            {bundle.state === TransactionState.skip && bundle.txHash
+              ? "Skipped after a failed transaction."
+              : bundle.state === TransactionState.skip && bundle.canCheckStatus
+                ? "Skipped after submission. Check your wallet for confirmation."
+                : STATUS_TEXT[bundle.state]}
           </Typography>
           {bundle.state === TransactionState.confirming && (
             <Link
@@ -174,13 +176,18 @@ export const BatchTransactionDetail = ({
             Transaction Hash
           </Typography>
           <Typography className="break-all font-mono text-xs text-white">
-            <ExplorerLink hash={bundle.txHash} type="transaction" />
+            <ExplorerLink
+              chainId={bundle.txChainId}
+              hash={bundle.txHash}
+              type="transaction"
+            />
           </Typography>
         </Box>
       )}
 
       {bundle.state === TransactionState.skip &&
         !bundle.canCheckStatus &&
+        !bundle.txHash &&
         canRetrySkipped && (
           <Box className="mt-4">
             <Button
@@ -261,17 +268,19 @@ export const BatchTransactionDetail = ({
                 Skip
               </Button>
 
-              <Button
-                color="primary"
-                size="small"
-                variant="outlined"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRetry();
-                }}
-              >
-                Retry
-              </Button>
+              {!(bundle.error instanceof FinalReceiptError) && (
+                <Button
+                  color="primary"
+                  size="small"
+                  variant="outlined"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRetry();
+                  }}
+                >
+                  Retry
+                </Button>
+              )}
 
               {validCount > 0 && (
                 <Button

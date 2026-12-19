@@ -1,8 +1,13 @@
-import { keccak256, serializeTransaction } from "viem";
+import {
+  BaseError,
+  InsufficientFundsError,
+  keccak256,
+  serializeTransaction,
+} from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TransactionState } from "@/types";
+import { FinalReceiptError, TransactionState } from "@/types";
 
 import { useOfflineTransaction } from "./useOfflineTransaction";
 import { checkReceipt, useReceipt } from "./useReceipt";
@@ -11,6 +16,10 @@ import { useTransactions } from "./useTransactions";
 const mocks = vi.hoisted(() => ({
   address: "0x" + "11".repeat(20),
   receipt: vi.fn(),
+  getClient: vi.fn(),
+  getBroadcastClient: vi.fn(),
+  useQuery: vi.fn(),
+  chainId: 1,
   broadcast: vi.fn(),
   setState: vi.fn(),
   refetch: vi.fn(),
@@ -34,40 +43,75 @@ vi.mock("@/config/appkit", () => ({
 
 vi.mock("wagmi", () => ({
   useConnection: () => ({ address: mocks.address }),
-  useChainId: () => 1,
+  useChainId: () => mocks.chainId,
 }));
 
 vi.mock("wagmi/actions", () => ({
-  getPublicClient: () => ({ sendRawTransaction: mocks.broadcast }),
+  getPublicClient: mocks.getBroadcastClient,
 }));
 
 vi.mock("@wagmi/core", () => ({
-  getPublicClient: () => ({
-    waitForTransactionReceipt: mocks.receipt,
-  }),
+  getPublicClient: mocks.getClient,
 }));
 
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: () => ({
-    error: new Error("RPC offline"),
-    isFetching: false,
-    isSuccess: false,
-    refetch: mocks.refetch,
-  }),
+  useQuery: mocks.useQuery,
 }));
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.chainId = 1;
+  mocks.getClient.mockReturnValue({ waitForTransactionReceipt: mocks.receipt });
+  mocks.getBroadcastClient.mockReturnValue({
+    sendRawTransaction: mocks.broadcast,
+  });
+  mocks.useQuery.mockReturnValue({
+    error: new Error("RPC offline"),
+    isFetching: false,
+    isSuccess: false,
+    refetch: mocks.refetch,
+  });
   mocks.transactions = [];
   mocks.address = "0x" + "11".repeat(20);
 });
 
 describe("receipt recovery", () => {
   it("rechecks the original receipt without requesting another signature", () => {
-    const status = useReceipt("0x01");
+    const status = useReceipt({ chainId: 1, hash: "0x01" });
     expect(status.receiptHash).toBe("0x01");
-    status.checkStatus();
+    status.checkStatus?.();
     expect(mocks.refetch).toHaveBeenCalledOnce();
+  });
+
+  it("checks the submitted chain after the wallet switches to Hoodi", async () => {
+    mocks.chainId = 560048;
+    mocks.receipt.mockResolvedValue({
+      status: "success",
+      transactionHash: "0x01",
+    });
+    useReceipt({ chainId: 1, hash: "0x01" });
+    const options = mocks.useQuery.mock.calls[0][0];
+    expect(options.queryKey).toEqual(["confirmedTransaction", 1, "0x01"]);
+    await options.queryFn({});
+    expect(mocks.getClient).toHaveBeenCalledWith(expect.anything(), {
+      chainId: 1,
+    });
+  });
+
+  it("does not offer a status check for a mined failure", () => {
+    const error = new FinalReceiptError(
+      "Transaction reverted on-chain.",
+      "0x02",
+    );
+    mocks.useQuery.mockReturnValue({
+      error,
+      isFetching: false,
+      isSuccess: false,
+    });
+    const result = useReceipt({ chainId: 1, hash: "0x01" });
+    expect(result.checkStatus).toBeUndefined();
+    expect(result.receiptHash).toBe("0x02");
+    expect(result.confirmError).toBe(error);
   });
 
   it("never resets or resends a submitted multi-request item after a receipt failure", () => {
@@ -105,6 +149,7 @@ describe("receipt recovery", () => {
       if (reason === "repriced") {
         await expect(result).resolves.toBe("0x02");
       } else {
+        await expect(result).rejects.toBeInstanceOf(FinalReceiptError);
         await expect(result).rejects.toThrow(/cancelled or replaced/);
       }
     }
@@ -113,10 +158,12 @@ describe("receipt recovery", () => {
       transactionHash: "0x01",
       status: "reverted",
     });
-    await expect(checkReceipt(1, "0x01")).rejects.toThrow(/reverted/);
+    await expect(checkReceipt(1, "0x01")).rejects.toBeInstanceOf(
+      FinalReceiptError,
+    );
   });
 
-  it("retains the locally computed transaction hash when offline broadcast times out", async () => {
+  const signOffline = async () => {
     const account = privateKeyToAccount(generatePrivateKey());
     mocks.address = account.address;
     const transaction = {
@@ -137,12 +184,50 @@ describe("receipt recovery", () => {
     };
     const signed = await account.signTransaction(transaction);
 
-    mocks.broadcast.mockRejectedValue(new Error("timeout"));
-    await expect(
-      useOfflineTransaction().submitTransaction(signed, offlineData),
-    ).rejects.toThrow(/timeout/);
-    expect(mocks.setState).toHaveBeenCalledWith(keccak256(signed));
-    expect(mocks.setState).toHaveBeenCalledBefore(mocks.broadcast);
-    expect(mocks.broadcast).toHaveBeenCalledOnce();
-  });
+    return { signed, offlineData };
+  };
+
+  it.each([
+    new Error("timeout"),
+    new BaseError("RPC error", { details: "already known" }),
+    new BaseError("RPC error", { details: "nonce too low" }),
+  ])(
+    "retains the signed hash for ambiguous broadcast errors (%s)",
+    async (error) => {
+      const { signed, offlineData } = await signOffline();
+      mocks.chainId = 560048;
+      mocks.broadcast.mockRejectedValue(error);
+      await expect(
+        useOfflineTransaction().submitTransaction(signed, offlineData),
+      ).rejects.toBe(error);
+      expect(mocks.getBroadcastClient).toHaveBeenCalledWith(expect.anything(), {
+        chainId: 1,
+      });
+      expect(mocks.setState).toHaveBeenLastCalledWith({
+        hash: keccak256(signed),
+        chainId: 1,
+      });
+      expect(mocks.setState).toHaveBeenCalledBefore(mocks.broadcast);
+      expect(mocks.broadcast).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    new InsufficientFundsError(),
+    new BaseError("RPC error", {
+      details: "insufficient funds for gas * price + value",
+    }),
+    new BaseError("RPC error", { details: "intrinsic gas too low" }),
+  ])(
+    "returns to the signed input on definitive rejection (%s)",
+    async (error) => {
+      const { signed, offlineData } = await signOffline();
+      mocks.broadcast.mockRejectedValue(error);
+      await expect(
+        useOfflineTransaction().submitTransaction(signed, offlineData),
+      ).rejects.toBe(error);
+      expect(mocks.setState).toHaveBeenLastCalledWith(undefined);
+      expect(mocks.broadcast).toHaveBeenCalledOnce();
+    },
+  );
 });

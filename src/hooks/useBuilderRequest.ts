@@ -6,7 +6,12 @@ import {
   getBuilderDepositContractAddress,
   getBuilderExitContractAddress,
 } from "@/config/networks";
-import { Builder, DepositData, OfflineTransactionDetails } from "@/types";
+import {
+  Builder,
+  DepositData,
+  OfflineTransactionDetails,
+  SubmittedTransaction,
+} from "@/types";
 import {
   generateBuilderDepositCalldata,
   generateBuilderExitCalldata,
@@ -39,7 +44,7 @@ export const useBuilderRequest = () => {
     OfflineTransactionDetails | undefined
   >();
   const [offlineError, setOfflineError] = useState<Error | undefined>();
-  const [txHash, setTxHash] = useState<`0x${string}` | undefined>();
+  const [submission, setSubmission] = useState<SubmittedTransaction>();
   const [prepareError, setPrepareError] = useState<Error | undefined>();
   const [hasStarted, setHasStarted] = useState(false);
   const [feeReview, setFeeReview] = useState<{
@@ -56,12 +61,12 @@ export const useBuilderRequest = () => {
   } = useSendTransaction();
 
   const { confirmError, checkStatus, receiptHash, isConfirmed } =
-    useReceipt(txHash);
+    useReceipt(submission);
 
   const sendRequest = async (request: BuilderRequest) => {
     setOfflineData(undefined);
     setOfflineError(undefined);
-    setTxHash(undefined);
+    setSubmission(undefined);
     setPrepareError(undefined);
     setFeeReview(null);
     setHasStarted(true);
@@ -114,6 +119,7 @@ export const useBuilderRequest = () => {
 
     sendTransaction(
       {
+        chainId,
         to,
         value: getValue(fee),
         data,
@@ -121,7 +127,7 @@ export const useBuilderRequest = () => {
       {
         onSuccess: (hash) => {
           if (!isOffline) {
-            setTxHash(hash);
+            setSubmission({ hash, chainId });
           }
         },
         onError: (e) => {
@@ -202,7 +208,7 @@ export const useBuilderRequest = () => {
     setFeeReview(null);
     setOfflineData(undefined);
     setOfflineError(undefined);
-    setTxHash(undefined);
+    setSubmission(undefined);
     setPrepareError(undefined);
     setHasStarted(false);
     resetSendTransaction();
@@ -216,7 +222,7 @@ export const useBuilderRequest = () => {
     isConfirmed,
     isPendingSignature:
       hasStarted &&
-      (isPendingSignature || !txHash) &&
+      (isPendingSignature || !submission) &&
       !prepareError &&
       !feeReview,
     offlineData,
@@ -228,6 +234,7 @@ export const useBuilderRequest = () => {
     sendError: sendError ?? (prepareError as unknown as typeof sendError),
     signAnyway,
     txHash: receiptHash,
+    txChainId: submission?.chainId,
     checkStatus,
   };
 };

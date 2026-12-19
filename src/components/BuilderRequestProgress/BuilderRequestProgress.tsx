@@ -88,7 +88,10 @@ export const BuilderRequestProgress = ({
         waitingMessage="Waiting for signature"
       />
       {request.isConfirmed && request.txHash && (
-        <ProgressModalSuccess hash={request.txHash} />
+        <ProgressModalSuccess
+          chainId={request.txChainId}
+          hash={request.txHash}
+        />
       )}
       {request.isConfirmed && children}
     </Box>

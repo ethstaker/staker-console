@@ -13,13 +13,14 @@ import {
   resetUnsignedTx,
   UnsignedTxRequest,
 } from "@/utils/offline";
+import { formatExactFee } from "@/utils/queue";
 import {
   generateWithdrawalCalldata,
   getContractAddress,
   getWithdrawalQueue,
 } from "@/utils/withdraw";
 
-export const useWithdraw = () => {
+export const useWithdraw = (maxFee: bigint) => {
   const chainId = useChainId();
   const [currentConnection] = useConnections();
   const [offlineData, setOfflineData] = useState<
@@ -66,6 +67,15 @@ export const useWithdraw = () => {
       );
       console.error(error);
       setQueueError(error);
+      return;
+    }
+
+    if (queue.fee > maxFee) {
+      setQueueError(
+        new Error(
+          `The current withdrawal fee (${formatExactFee(queue.fee)}) exceeds your approved maximum (${formatExactFee(maxFee)}). Close this dialog and review the updated fee.`,
+        ),
+      );
       return;
     }
 

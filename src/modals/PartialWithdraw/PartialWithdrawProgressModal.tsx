@@ -17,6 +17,7 @@ interface WithdrawTransaction extends Transaction {
 }
 
 interface PartialWithdrawProgressModalProps {
+  maxFee: bigint;
   open: boolean;
   onClose: () => void;
   withdrawals: WithdrawalEntry[];
@@ -24,10 +25,10 @@ interface PartialWithdrawProgressModalProps {
 
 export const PartialWithdrawProgressModal: React.FC<
   PartialWithdrawProgressModalProps
-> = ({ open, onClose, withdrawals }) => {
+> = ({ maxFee, open, onClose, withdrawals }) => {
   const { refetch: refetchValidators } = useValidators();
   const { contractAddress, sendWithdraw, reset, ...withdrawProps } =
-    useWithdraw();
+    useWithdraw(maxFee);
 
   const navigate = useNavigate();
 

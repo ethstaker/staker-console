@@ -34,6 +34,7 @@ const Consolidate: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [maxFee, setMaxFee] = useState(0n);
   const [showProgressModal, setShowProgressModal] = useState(false);
   const [preferSync, setPreferSync] = useState(false);
   const [showTargetSelectionModal, setShowTargetSelectionModal] =
@@ -140,11 +141,12 @@ const Consolidate: React.FC = () => {
     setShowConfirmModal(true);
   };
 
-  const handleConfirmConsolidate = () => {
+  const handleConfirmConsolidate = (fee: bigint) => {
     if (!targetValidator || sourceValidators.length === 0) {
       return;
     }
 
+    setMaxFee(fee);
     setShowConfirmModal(false);
     setCommittedTransactions(consolidateEntries);
     setShowProgressModal(true);
@@ -346,6 +348,7 @@ const Consolidate: React.FC = () => {
             />
           ) : isOffline ? (
             <OfflineMultiModal
+              maxFee={maxFee}
               open={showProgressModal}
               onClose={handleCloseProgressModal}
               title="Offline Consolidate"
@@ -354,6 +357,7 @@ const Consolidate: React.FC = () => {
             />
           ) : (
             <ConsolidateProgressModal
+              maxFee={maxFee}
               open={showProgressModal}
               onClose={handleCloseProgressModal}
               consolidateEntries={consolidateEntries}

@@ -22,6 +22,7 @@ const Exit: React.FC = () => {
   const { data: validatorData } = useValidators();
   const [selectedValidators, setSelectedValidators] = useState<string[]>([]);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [maxFee, setMaxFee] = useState(0n);
   const [showProgressModal, setShowProgressModal] = useState(false);
   const [preferSync, setPreferSync] = useState(false);
   const [showInfoModal, setShowInfoModal] = useState(false);
@@ -53,7 +54,8 @@ const Exit: React.FC = () => {
     setShowConfirmModal(true);
   };
 
-  const handleConfirmExit = () => {
+  const handleConfirmExit = (fee: bigint) => {
+    setMaxFee(fee);
     setShowConfirmModal(false);
     setCommittedTransactions(withdrawalEntries);
     setShowProgressModal(true);
@@ -155,6 +157,7 @@ const Exit: React.FC = () => {
         />
       ) : isOffline ? (
         <OfflineMultiModal
+          maxFee={maxFee}
           open={showProgressModal}
           onClose={handleCloseProgressModal}
           title="Offline Exit"
@@ -163,6 +166,7 @@ const Exit: React.FC = () => {
         />
       ) : (
         <ExitProgressModal
+          maxFee={maxFee}
           open={showProgressModal}
           onClose={handleCloseProgressModal}
           withdrawals={withdrawalEntries}

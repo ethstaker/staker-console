@@ -12,19 +12,21 @@ import { ProgressModal } from "@/modals/ProgressModal";
 import { Transaction, TransactionState, WithdrawalEntry } from "@/types";
 
 interface ExitProgressModalProps {
+  maxFee: bigint;
   open: boolean;
   onClose: () => void;
   withdrawals: WithdrawalEntry[];
 }
 
 export const ExitProgressModal: React.FC<ExitProgressModalProps> = ({
+  maxFee,
   open,
   onClose,
   withdrawals,
 }) => {
   const { refetch: refetchValidators } = useValidators();
   const { contractAddress, sendWithdraw, reset, ...withdrawProps } =
-    useWithdraw();
+    useWithdraw(maxFee);
 
   const navigate = useNavigate();
 

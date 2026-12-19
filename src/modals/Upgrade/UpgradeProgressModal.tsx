@@ -11,18 +11,20 @@ import { ProgressModal } from "@/modals/ProgressModal";
 import { ConsolidateEntry, Transaction, TransactionState } from "@/types";
 
 interface UpgradeProgressModalProps {
+  maxFee: bigint;
   open: boolean;
   onClose: () => void;
   consolidateEntries: ConsolidateEntry[];
 }
 
 export const UpgradeProgressModal: React.FC<UpgradeProgressModalProps> = ({
+  maxFee,
   open,
   onClose,
   consolidateEntries,
 }) => {
   const { contractAddress, sendConsolidate, reset, ...consolidateProps } =
-    useConsolidate();
+    useConsolidate(maxFee);
 
   const navigate = useNavigate();
 

@@ -1,5 +1,6 @@
 import { GetPublicClientReturnType } from "@wagmi/core";
 import BigNumber from "bignumber.js";
+import { formatEther, formatGwei } from "viem";
 
 import { Queue } from "@/types";
 
@@ -39,7 +40,7 @@ export const getQueue = async (
       slot: "0x0",
     });
 
-    if (!queueLengthHex) {
+    if (!queueLengthHex || !/^0x[0-9a-f]{1,64}$/i.test(queueLengthHex)) {
       throw new Error("Unable to get withdrawal queue length");
     }
     if (queueLengthHex === EXCESS_INHIBITOR) {
@@ -53,7 +54,11 @@ export const getQueue = async (
   const length = BigInt(queueLengthHex);
 
   const appendedFeeSize = length + BigInt(addition);
+  // exp(4096 / 17) already exceeds a uint256. Bound the series before
+  // iterating over a potentially corrupt RPC response.
+  if (appendedFeeSize > 4096n) return;
   const fee = getRequiredFee(appendedFeeSize);
+  if (fee >= 1n << 256n) return;
 
   return { length, fee };
 };
@@ -83,6 +88,13 @@ export const isFeeLevelHigher = (level: FeeLevel, than: FeeLevel): boolean =>
   FEE_LEVEL_RANK[level] > FEE_LEVEL_RANK[than];
 
 const GWEI = 10n ** 9n;
+
+// Approval and comparison messages must distinguish fees even one wei apart.
+export const formatExactFee = (fee: bigint): string => {
+  if (fee < GWEI) return `${fee} wei`;
+  if (fee <= 100000n * GWEI) return `${formatGwei(fee)} Gwei`;
+  return `${formatEther(fee)} ETH`;
+};
 
 export const formatFee = (fee: bigint): string => {
   if (fee < GWEI) {

@@ -22,16 +22,19 @@ export const getPublicKeyUrl = (chainId: number | undefined): string => {
 
 interface ExplorerLinkParams {
   hash: `0x${string}`;
+  chainId?: number;
   shorten?: boolean;
   type: "address" | "transaction" | "publickey";
 }
 
 export const ExplorerLink = ({
   hash,
+  chainId: submittedChainId,
   shorten = false,
   type,
 }: ExplorerLinkParams) => {
-  const chainId = useChainId();
+  const activeChainId = useChainId();
+  const chainId = submittedChainId ?? activeChainId;
 
   const url = useMemo(() => {
     if (!chainId || !hash || !type) {

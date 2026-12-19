@@ -1,7 +1,4 @@
-import {
-  WaitForTransactionReceiptErrorType,
-  SendTransactionErrorType,
-} from "@wagmi/core";
+import { SendTransactionErrorType } from "@wagmi/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Transaction, TransactionState } from "@/types";
@@ -10,9 +7,10 @@ interface useTransactionsParams<T extends Transaction> {
   open: boolean;
   processTransaction: (tx: T) => void;
   isConfirmed: boolean;
-  isReverted?: boolean;
+  checkStatus?: () => void;
+  txChainId?: number;
   queueError?: Error;
-  confirmError: WaitForTransactionReceiptErrorType | null;
+  confirmError: Error | null;
   sendError: SendTransactionErrorType | null;
   txHash?: `0x${string}`;
   reset: () => void;
@@ -26,11 +24,12 @@ export const useTransactions = <T extends Transaction>({
   open,
   processTransaction,
   isConfirmed,
-  isReverted,
+  checkStatus,
   queueError,
   confirmError,
   sendError,
   txHash,
+  txChainId,
   reset,
   setExpandedValidator,
 }: useTransactionsParams<T>) => {
@@ -93,7 +92,7 @@ export const useTransactions = <T extends Transaction>({
 
           let newState: TransactionState;
 
-          if (sendError || confirmError || isReverted || queueError) {
+          if (sendError || confirmError || queueError) {
             newState = TransactionState.error;
             setHasStartedTransaction(false);
           } else if (isConfirmed) {
@@ -106,22 +105,16 @@ export const useTransactions = <T extends Transaction>({
             newState = tx.state;
           }
 
-          const revertedError = isReverted
-            ? (new Error(
-                "Transaction reverted on-chain",
-              ) as unknown as WaitForTransactionReceiptErrorType)
-            : undefined;
-
           return {
             ...tx,
             state: newState,
-            txHash: isConfirmed ? txHash : tx.txHash,
+            txHash: txHash ?? tx.txHash,
+            txChainId: txChainId ?? tx.txChainId,
             signingError:
               sendError ||
               (queueError as unknown as SendTransactionErrorType) ||
               tx.signingError,
-            confirmationError:
-              confirmError || revertedError || tx.confirmationError,
+            confirmationError: confirmError || tx.confirmationError,
           };
         }
         return tx;
@@ -129,11 +122,11 @@ export const useTransactions = <T extends Transaction>({
     );
   }, [
     isConfirmed,
-    isReverted,
     queueError,
     sendError,
     confirmError,
     txHash,
+    txChainId,
     hasStartedTransaction,
     isProcessing,
     processingIndex,
@@ -237,6 +230,43 @@ export const useTransactions = <T extends Transaction>({
 
   const handleRetry = (pubkey: `0x${string}`) => {
     const index = transactions.findIndex((t) => t.validator.pubkey === pubkey);
+    if (index < 0) return;
+    if (isProcessing && index !== processingIndex) {
+      // Queue an unsent skipped item without interrupting the active receipt.
+      if (
+        transactions[index].state === TransactionState.skip &&
+        !transactions[index].txHash
+      ) {
+        setTransactions((prev) =>
+          prev.map((tx, i) =>
+            i === index ? { ...tx, state: TransactionState.pending } : tx,
+          ),
+        );
+      }
+      return;
+    }
+    if (transactions[index].txHash) {
+      if (
+        !checkStatus ||
+        index !== processingIndex ||
+        transactions[index].state !== TransactionState.error
+      ) {
+        return;
+      }
+      setTransactions((prev) =>
+        prev.map((tx, i) =>
+          i === index
+            ? {
+                ...tx,
+                state: TransactionState.confirming,
+                confirmationError: undefined,
+              }
+            : tx,
+        ),
+      );
+      checkStatus();
+      return;
+    }
     setTransactions((prev) =>
       prev.map((tx) =>
         tx.validator.pubkey === pubkey

@@ -1,4 +1,4 @@
-import { TransactionState } from "@/types";
+import { FinalReceiptError, TransactionState } from "@/types";
 import {
   BatchBundle,
   BatchRequest,
@@ -11,6 +11,7 @@ import {
 } from "@/utils/requestSimulation";
 
 export interface BatchBundleView extends BatchBundle {
+  txChainId?: number;
   canCheckStatus: boolean;
   error: Error | null;
   rejectedRequests: RejectedRequest[];
@@ -30,6 +31,7 @@ export interface CallsOutcome {
 }
 
 export interface BatchRunnerDeps {
+  chainId: number;
   getFee: () => Promise<bigint | undefined>;
   simulate: (
     requests: BatchRequest[],
@@ -126,7 +128,11 @@ export class BatchRunner {
   }
 
   retrySkipped(index: number) {
-    if (this.bundles[index]?.state !== TransactionState.skip) {
+    if (
+      this.bundles[index]?.state !== TransactionState.skip ||
+      this.bundles[index].canCheckStatus ||
+      this.bundles[index].txHash
+    ) {
       return;
     }
 
@@ -191,9 +197,9 @@ export class BatchRunner {
         state: TransactionState.verifying,
       });
 
-      const fee = await this.deps()
-        .getFee()
-        .catch(() => undefined);
+      // Use the same network for preparation, submission and every status check.
+      const deps = this.deps();
+      const fee = await deps.getFee().catch(() => undefined);
 
       if (!this.isCurrent(generation)) {
         return;
@@ -226,7 +232,7 @@ export class BatchRunner {
       }
 
       const requests = this.bundles[index].requests;
-      const simulation = await this.deps()
+      const simulation = await deps
         .simulate(requests, fee)
         .catch(() => undefined);
 
@@ -273,7 +279,7 @@ export class BatchRunner {
       let id: string;
 
       try {
-        id = await this.deps().send(requests, fee);
+        id = await deps.send(requests, fee);
       } catch (error) {
         if (!this.isCurrent(generation)) {
           return;
@@ -298,7 +304,8 @@ export class BatchRunner {
         return;
       }
 
-      const outcome = await this.confirm(index, id, generation);
+      this.update(index, { txChainId: deps.chainId });
+      const outcome = await this.confirm(index, id, generation, deps);
 
       if (!outcome || !this.isCurrent(generation)) {
         return;
@@ -325,16 +332,15 @@ export class BatchRunner {
     index: number,
     id: string,
     generation: number,
+    deps: BatchRunnerDeps,
   ): Promise<CallsOutcome | undefined> {
     let waiting: Promise<WaitResult> | null = null;
 
     while (this.isCurrent(generation)) {
-      waiting ??= this.deps()
-        .waitForStatus(id)
-        .then(
-          (outcome): WaitResult => ({ outcome }),
-          (error): WaitResult => ({ error: toError(error) }),
-        );
+      waiting ??= deps.waitForStatus(id).then(
+        (outcome): WaitResult => ({ outcome }),
+        (error): WaitResult => ({ error: toError(error) }),
+      );
 
       this.update(index, {
         canCheckStatus: false,
@@ -353,6 +359,13 @@ export class BatchRunner {
         return result.outcome;
       }
 
+      if (result?.error instanceof FinalReceiptError) {
+        this.update(index, { txHash: result.error.hash });
+        const decision = await this.fail(index, result.error);
+        this.finish(index, decision);
+        return undefined;
+      }
+
       if (result) {
         waiting = null;
       }
@@ -369,9 +382,14 @@ export class BatchRunner {
 
       const pending = waiting;
       const decisionMade = this.ask();
+      const currentDecision = this.decide;
 
       pending?.then((late) => {
-        if ("outcome" in late && this.isCurrent(generation)) {
+        if (
+          ("outcome" in late || late.error instanceof FinalReceiptError) &&
+          this.decide === currentDecision &&
+          this.isCurrent(generation)
+        ) {
           this.respond("checkStatus");
         }
       });
@@ -394,8 +412,8 @@ export class BatchRunner {
 
   private finish(index: number, decision: Decision) {
     if (decision === "skip") {
+      // Preserve an unresolved submission so retrySkipped cannot resend it.
       this.update(index, {
-        canCheckStatus: false,
         error: null,
         state: TransactionState.skip,
       });

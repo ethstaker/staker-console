@@ -1,12 +1,8 @@
 import { useMemo, useState } from "react";
-import {
-  useChainId,
-  useConnections,
-  useSendTransaction,
-  useWaitForTransactionReceipt,
-} from "wagmi";
+import { useChainId, useConnections, useSendTransaction } from "wagmi";
 
-import { OfflineTransactionDetails } from "@/types";
+import { useReceipt } from "@/hooks/useReceipt";
+import { OfflineTransactionDetails, SubmittedTransaction } from "@/types";
 import {
   getContractAddress,
   getConsolidationQueue,
@@ -26,7 +22,7 @@ export const useConsolidate = () => {
     OfflineTransactionDetails | undefined
   >();
   const [offlineError, setOfflineError] = useState<Error | undefined>();
-  const [txHash, setTxHash] = useState<`0x${string}` | undefined>();
+  const [submission, setSubmission] = useState<SubmittedTransaction>();
   const [queueError, setQueueError] = useState<Error | undefined>();
 
   const contractAddress = useMemo(() => getContractAddress(chainId), [chainId]);
@@ -40,16 +36,12 @@ export const useConsolidate = () => {
   } = useSendTransaction();
 
   const {
-    data: receipt,
-    isPending: isPendingConfirmation,
-    isSuccess: isReceiptReceived,
-    error: confirmError,
-  } = useWaitForTransactionReceipt({
-    hash: txHash,
-  });
-
-  const isConfirmed = isReceiptReceived && receipt.status === "success";
-  const isReverted = isReceiptReceived && receipt.status === "reverted";
+    confirmError,
+    checkStatus,
+    receiptHash,
+    isConfirmed,
+    isPendingConfirmation,
+  } = useReceipt(submission);
 
   const sendConsolidate = async (
     source: `0x${string}`,
@@ -57,7 +49,7 @@ export const useConsolidate = () => {
   ) => {
     setOfflineData(undefined);
     setOfflineError(undefined);
-    setTxHash(undefined);
+    setSubmission(undefined);
     setQueueError(undefined);
     const queue = await getConsolidationQueue(chainId);
 
@@ -84,6 +76,7 @@ export const useConsolidate = () => {
 
     sendTransaction(
       {
+        chainId,
         to: contractAddress,
         value: queue.fee,
         data: generateConsolidateCalldata(source, target),
@@ -92,7 +85,7 @@ export const useConsolidate = () => {
         onSuccess: (hash) => {
           // Avoid setting the hash when using the offline connect to prevent polling for transaction confirmation
           if (!isOffline) {
-            setTxHash(hash);
+            setSubmission({ hash, chainId });
           }
         },
         onError: (e) => {
@@ -119,7 +112,7 @@ export const useConsolidate = () => {
   const reset = () => {
     setOfflineData(undefined);
     setOfflineError(undefined);
-    setTxHash(undefined);
+    setSubmission(undefined);
     setQueueError(undefined);
     resetSendTransaction();
     resetUnsignedTx();
@@ -130,15 +123,16 @@ export const useConsolidate = () => {
     contractAddress,
     sendError,
     isConfirmed,
-    isReverted,
-    isPendingConfirmation: isPendingConfirmation && !!txHash,
-    isPendingSignature: (isPendingSignature || !txHash) && !queueError,
+    isPendingConfirmation: isPendingConfirmation && !!submission,
+    isPendingSignature: (isPendingSignature || !submission) && !queueError,
     isSendSuccess,
     offlineData,
     offlineError,
     queueError,
     sendConsolidate,
-    txHash,
+    txHash: receiptHash,
+    txChainId: submission?.chainId,
+    checkStatus,
     reset,
   };
 };

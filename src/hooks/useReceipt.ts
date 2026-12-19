@@ -43,6 +43,7 @@ export function useReceipt(submission?: SubmittedTransaction) {
     enabled: !!hash,
     queryFn: ({ signal }) => checkReceipt(chainId!, hash!, signal),
     retry: false,
+    retryOnMount: false,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,

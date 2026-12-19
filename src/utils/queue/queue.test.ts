@@ -82,6 +82,16 @@ describe("getQueue", () => {
   });
 
   describe("error handling", () => {
+    it.each(["invalid", "0x" + "e".repeat(64), "0x1000"])(
+      "rejects malformed or unpayable queue length %s",
+      async (length) => {
+        const client = { getStorageAt: vi.fn().mockResolvedValue(length) };
+        await expect(
+          getQueue(mockAddress, client as any, 3),
+        ).resolves.toBeUndefined();
+      },
+    );
+
     it("returns undefined when publicClient is undefined", async () => {
       const result = await getQueue(mockAddress, undefined as any, 3);
 

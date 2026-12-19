@@ -30,7 +30,7 @@ interface PartialWithdrawConfirmModalProps {
   withdrawalEntries: WithdrawalEntry[];
   validators: Validator[];
   walletAddress: string;
-  onConfirm: () => void;
+  onConfirm: (fee: bigint) => void;
 }
 
 export const PartialWithdrawConfirmModal: React.FC<
@@ -49,10 +49,11 @@ export const PartialWithdrawConfirmModal: React.FC<
     isError: isBalanceError,
   } = useConnectedBalance();
   const [acknowledged, setAcknowledged] = useState(false);
-  const [feeAcknowledged, setFeeAcknowledged] = useState(true);
+  const [approvedFee, setApprovedFee] = useState<bigint>();
 
   useEffect(() => {
     if (!open) {
+      setApprovedFee(undefined);
       setAcknowledged(false);
     }
   }, [open]);
@@ -87,8 +88,8 @@ export const PartialWithdrawConfirmModal: React.FC<
   }, [currentWalletBalance, totalWithdrawalAmount]);
 
   const handleConfirm = () => {
-    if (acknowledged && feeAcknowledged) {
-      onConfirm();
+    if (acknowledged && approvedFee !== undefined) {
+      onConfirm(approvedFee);
     }
   };
 
@@ -128,10 +129,7 @@ export const PartialWithdrawConfirmModal: React.FC<
           </Box>
 
           <Box className="flex flex-col flex-1 px-6">
-            <QueueWarning
-              type="withdrawal"
-              onFeeAcknowledgedChange={setFeeAcknowledged}
-            />
+            <QueueWarning type="withdrawal" onApprovedFee={setApprovedFee} />
 
             <Typography variant="h6" className="mb-3 font-semibold text-white">
               Connected Wallet
@@ -261,7 +259,7 @@ export const PartialWithdrawConfirmModal: React.FC<
                 color="primary"
                 variant="contained"
                 onClick={handleConfirm}
-                disabled={!acknowledged || !feeAcknowledged}
+                disabled={!acknowledged || approvedFee === undefined}
               >
                 Sign
               </Button>

@@ -15,6 +15,7 @@ import {
 } from "@/types";
 
 interface ConsolidateProgressModalProps {
+  maxFee: bigint;
   open: boolean;
   onClose: () => void;
   consolidateEntries: ConsolidateEntry[];
@@ -22,9 +23,9 @@ interface ConsolidateProgressModalProps {
 
 export const ConsolidateProgressModal: React.FC<
   ConsolidateProgressModalProps
-> = ({ open, onClose, consolidateEntries }) => {
+> = ({ maxFee, open, onClose, consolidateEntries }) => {
   const { contractAddress, sendConsolidate, reset, ...consolidateProps } =
-    useConsolidate();
+    useConsolidate(maxFee);
 
   const navigate = useNavigate();
 

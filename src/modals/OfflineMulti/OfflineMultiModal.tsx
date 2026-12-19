@@ -18,6 +18,7 @@ import { ConsolidateEntry, WithdrawalEntry } from "@/types";
 import { BaseDialog } from "../BaseDialog";
 
 interface OfflineMultiModalProps<T> {
+  maxFee: bigint;
   open: boolean;
   onClose: () => void;
   title: string;
@@ -26,6 +27,7 @@ interface OfflineMultiModalProps<T> {
 }
 
 export const OfflineMultiModal = <T,>({
+  maxFee,
   open,
   onClose,
   title,
@@ -39,14 +41,14 @@ export const OfflineMultiModal = <T,>({
     queueError: queueErrorConsolidate,
     reset: resetConsolidate,
     sendConsolidate,
-  } = useConsolidate();
+  } = useConsolidate(maxFee);
   const {
     offlineData: offlineWithdraw,
     offlineError: offlineErrorWithdraw,
     queueError: queueErrorWithdraw,
     reset: resetWithdraw,
     sendWithdraw,
-  } = useWithdraw();
+  } = useWithdraw(maxFee);
   const { refetch: refetchValidators } = useValidators();
 
   const [currentIndex, setCurrentIndex] = useState<number>(0);

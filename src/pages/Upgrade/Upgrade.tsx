@@ -22,6 +22,7 @@ const Upgrade: React.FC = () => {
   const { data: validatorData } = useValidators();
   const [selectedPubkeys, setSelectedPubkeys] = useState<string[]>([]);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [maxFee, setMaxFee] = useState(0n);
   const [showProgressModal, setShowProgressModal] = useState(false);
   const [preferSync, setPreferSync] = useState(false);
   const [showInfoModal, setShowInfoModal] = useState(false);
@@ -44,7 +45,8 @@ const Upgrade: React.FC = () => {
     setShowConfirmModal(true);
   };
 
-  const handleConfirmUpgrade = () => {
+  const handleConfirmUpgrade = (fee: bigint) => {
+    setMaxFee(fee);
     setShowConfirmModal(false);
     setCommittedTransactions(consolidateEntries);
     setShowProgressModal(true);
@@ -138,6 +140,7 @@ const Upgrade: React.FC = () => {
         />
       ) : isOffline ? (
         <OfflineMultiModal
+          maxFee={maxFee}
           open={showProgressModal}
           onClose={handleCloseProgressModal}
           title="Offline Upgrade"
@@ -146,6 +149,7 @@ const Upgrade: React.FC = () => {
         />
       ) : (
         <UpgradeProgressModal
+          maxFee={maxFee}
           open={showProgressModal}
           onClose={handleCloseProgressModal}
           consolidateEntries={consolidateEntries}

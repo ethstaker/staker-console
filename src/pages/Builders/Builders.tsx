@@ -15,6 +15,7 @@ import { BuildersTable } from "@/components/BuildersTable";
 import { InfoBox } from "@/components/InfoBox";
 import { Meta } from "@/components/Meta";
 import { MetricCard } from "@/components/MetricCard";
+import { PqRegistrationNotice } from "@/components/PqRegistrationNotice";
 import { getChainName } from "@/config/networks";
 import { useBuilders } from "@/hooks/useBuilders";
 import { useBuilderSupport } from "@/hooks/useBuilderSupport";
@@ -24,6 +25,9 @@ const BuildersOverview: React.FC = () => {
 
   return (
     <>
+      <Box className="mb-6">
+        <PqRegistrationNotice role="builder" />
+      </Box>
       <Box className="mb-8 flex flex-row gap-6">
         <Box className="flex-1">
           <MetricCard

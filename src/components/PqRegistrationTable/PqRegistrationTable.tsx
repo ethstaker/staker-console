@@ -1,0 +1,340 @@
+import {
+  Box,
+  Checkbox,
+  MenuItem,
+  Table,
+  TableBody,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from "@mui/material";
+import clsx from "clsx";
+import { useMemo, useState } from "react";
+
+import { CredentialsTag } from "@/components/CredentialsTag";
+import {
+  CustomTableCell,
+  CustomTableHeaderCell,
+  CustomTableRow,
+} from "@/components/CustomTable";
+import { CustomTextField } from "@/components/CustomTextField";
+import { ExplorerLink } from "@/components/ExplorerLink";
+import { FilterInput } from "@/components/Input";
+import { Credentials, Validator } from "@/types/validator";
+import {
+  getSweepThresholdWarning,
+  PqEntryDraft,
+  PqOption,
+  PqRole,
+  getConsolidationSourcesByTarget,
+  validateEffectiveBalance,
+  validateSweepThreshold,
+} from "@/utils/pqRegistration";
+
+import { PqConsolidationTargetSelect } from "./PqConsolidationTargetSelect";
+import { WarningTooltip } from "./WarningTooltip";
+
+export type PqRegistrationRow = {
+  index: string;
+  pubkey: `0x${string}`;
+  balance: number;
+  effectiveBalance: number;
+  credentials?: Credentials;
+};
+
+interface PqRegistrationTableParams {
+  role: PqRole;
+  rows: PqRegistrationRow[];
+  ownValidators: Validator[];
+  drafts: Record<string, PqEntryDraft>;
+  onToggle: (pubkey: string, selected: boolean) => void;
+  onToggleAll: (selected: boolean) => void;
+  onChange: (pubkey: string, update: Partial<PqEntryDraft>) => void;
+}
+
+const optionLabels: Record<PqOption, string> = {
+  none: "None",
+  sweep: "Sweep threshold",
+  consolidate: "Consolidate into",
+};
+
+export const PqRegistrationTable = ({
+  role,
+  rows,
+  ownValidators,
+  drafts,
+  onToggle,
+  onToggleAll,
+  onChange,
+}: PqRegistrationTableParams) => {
+  const [searchQuery, setSearchQuery] = useState("");
+  const isValidatorRole = role === "validator";
+
+  const filteredRows = useMemo(() => {
+    const query = searchQuery.toLowerCase();
+    return rows
+      .filter(
+        (row) =>
+          row.pubkey.toLowerCase().includes(query) || row.index.includes(query),
+      )
+      .sort((a, b) => parseInt(a.index) - parseInt(b.index));
+  }, [rows, searchQuery]);
+
+  const consolidatingPubkeys = useMemo(
+    () =>
+      new Set(
+        Object.values(drafts)
+          .filter((d) => d.option === "consolidate")
+          .map((d) => d.pubkey.toLowerCase()),
+      ),
+    [drafts],
+  );
+
+  const registeringPubkeys = useMemo(
+    () =>
+      new Set(
+        Object.values(drafts)
+          .filter((d) => d.option !== "consolidate")
+          .map((d) => d.pubkey.toLowerCase()),
+      ),
+    [drafts],
+  );
+
+  const sourcesByTarget = useMemo(
+    () => getConsolidationSourcesByTarget(Object.values(drafts)),
+    [drafts],
+  );
+
+  const indexByPubkey = useMemo(
+    () => new Map(rows.map((row) => [row.pubkey.toLowerCase(), row.index])),
+    [rows],
+  );
+
+  const getConsolidateBlockedReason = (row: PqRegistrationRow) => {
+    const sources = sourcesByTarget.get(row.pubkey.toLowerCase());
+    if (!sources?.length) {
+      return undefined;
+    }
+    const indexes = new Intl.ListFormat("en-US", {
+      style: "long",
+      type: "conjunction",
+    }).format(sources.map((pubkey) => indexByPubkey.get(pubkey) ?? pubkey));
+    return `Validator ${row.index} is the consolidation target of validator${sources.length > 1 ? "s" : ""} ${indexes}, so it can't consolidate into another validator`;
+  };
+
+  const selectableRows = isValidatorRole
+    ? rows.filter((row) => !validateEffectiveBalance(row.effectiveBalance))
+    : rows;
+  const allSelected =
+    selectableRows.length > 0 &&
+    selectableRows.every((row) => !!drafts[row.pubkey]);
+  const someSelected = selectableRows.some((row) => !!drafts[row.pubkey]);
+
+  const renderOptionInput = (row: PqRegistrationRow, draft: PqEntryDraft) => {
+    if (draft.option === "sweep") {
+      const error = validateSweepThreshold(draft.sweepThreshold);
+      const warning = getSweepThresholdWarning(
+        draft.sweepThreshold,
+        row.balance,
+      );
+
+      return (
+        <CustomTextField
+          size="small"
+          fullWidth
+          placeholder="Threshold in ETH"
+          value={draft.sweepThreshold}
+          onChange={(e) =>
+            onChange(row.pubkey, { sweepThreshold: e.target.value })
+          }
+          error={!!error && draft.sweepThreshold !== ""}
+          helperText={(draft.sweepThreshold !== "" && error) || warning}
+          slotProps={{
+            htmlInput: { inputMode: "numeric" },
+            formHelperText: {
+              className: error ? undefined : "text-warning",
+            },
+          }}
+        />
+      );
+    }
+
+    if (draft.option === "consolidate") {
+      return (
+        <PqConsolidationTargetSelect
+          sourcePubkey={row.pubkey}
+          value={draft.consolidationTarget}
+          ownValidators={ownValidators}
+          consolidatingPubkeys={consolidatingPubkeys}
+          registeringPubkeys={registeringPubkeys}
+          sourcesByTarget={sourcesByTarget}
+          onChange={(pubkey) =>
+            onChange(row.pubkey, { consolidationTarget: pubkey })
+          }
+        />
+      );
+    }
+
+    return null;
+  };
+
+  return (
+    <Box className="mt-6 rounded-sm bg-background p-6">
+      <Box className="mb-6 flex items-center justify-between">
+        <Typography variant="h6" className="font-semibold text-white">
+          {isValidatorRole ? "Validators" : "Builders"}
+        </Typography>
+        <FilterInput
+          placeholder={`Filter your ${isValidatorRole ? "validators" : "builders"} by index or public key...`}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+        />
+      </Box>
+
+      <TableContainer>
+        <Table>
+          <TableHead>
+            <TableRow className="bg-[#171717]">
+              <CustomTableHeaderCell padding="checkbox">
+                <Checkbox
+                  checked={allSelected}
+                  indeterminate={someSelected && !allSelected}
+                  onChange={(e) => onToggleAll(e.target.checked)}
+                  disabled={selectableRows.length === 0}
+                />
+              </CustomTableHeaderCell>
+              <CustomTableHeaderCell>Index</CustomTableHeaderCell>
+              <CustomTableHeaderCell>Public Key</CustomTableHeaderCell>
+              {isValidatorRole && (
+                <CustomTableHeaderCell>Credentials</CustomTableHeaderCell>
+              )}
+              <CustomTableHeaderCell>Balance</CustomTableHeaderCell>
+              {isValidatorRole && (
+                <>
+                  <CustomTableHeaderCell>
+                    Effective Balance
+                  </CustomTableHeaderCell>
+                  <CustomTableHeaderCell className="w-48">
+                    Option
+                  </CustomTableHeaderCell>
+                  <CustomTableHeaderCell className="min-w-80">
+                    Value
+                  </CustomTableHeaderCell>
+                </>
+              )}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {filteredRows.map((row, index) => {
+              const draft = drafts[row.pubkey];
+              const isSelected = !!draft;
+              const effectiveBalanceError = isValidatorRole
+                ? validateEffectiveBalance(row.effectiveBalance)
+                : undefined;
+
+              return (
+                <CustomTableRow
+                  key={row.pubkey}
+                  index={index}
+                  isSelected={isSelected}
+                  noSelection
+                >
+                  <CustomTableCell padding="checkbox">
+                    <Checkbox
+                      checked={isSelected}
+                      disabled={!!effectiveBalanceError}
+                      onChange={(e) => onToggle(row.pubkey, e.target.checked)}
+                    />
+                  </CustomTableCell>
+                  <CustomTableCell>{row.index}</CustomTableCell>
+                  <CustomTableCell>
+                    <ExplorerLink hash={row.pubkey} type="publickey" shorten />
+                  </CustomTableCell>
+                  {isValidatorRole && (
+                    <CustomTableCell>
+                      {row.credentials && (
+                        <CredentialsTag credentials={row.credentials} />
+                      )}
+                    </CustomTableCell>
+                  )}
+                  <CustomTableCell>
+                    {row.balance.toFixed(4)} ETH
+                  </CustomTableCell>
+                  {isValidatorRole && (
+                    <>
+                      <CustomTableCell>
+                        <Box
+                          className={clsx("flex items-center gap-2", {
+                            "text-error": !!effectiveBalanceError,
+                          })}
+                        >
+                          {row.effectiveBalance} ETH
+                          {effectiveBalanceError && (
+                            <WarningTooltip reason={effectiveBalanceError} />
+                          )}
+                        </Box>
+                      </CustomTableCell>
+                      <CustomTableCell>
+                        <CustomTextField
+                          select
+                          size="small"
+                          fullWidth
+                          disabled={!isSelected}
+                          value={draft?.option ?? "none"}
+                          onChange={(e) =>
+                            onChange(row.pubkey, {
+                              option: e.target.value as PqOption,
+                            })
+                          }
+                        >
+                          {(Object.keys(optionLabels) as PqOption[]).map(
+                            (option) => {
+                              const blockedReason =
+                                option === "consolidate"
+                                  ? getConsolidateBlockedReason(row)
+                                  : undefined;
+                              return (
+                                <MenuItem
+                                  key={option}
+                                  value={option}
+                                  disabled={!!blockedReason}
+                                >
+                                  <Box className="flex w-full items-center justify-between gap-2">
+                                    {optionLabels[option]}
+                                    {blockedReason && (
+                                      <WarningTooltip reason={blockedReason} />
+                                    )}
+                                  </Box>
+                                </MenuItem>
+                              );
+                            },
+                          )}
+                        </CustomTextField>
+                      </CustomTableCell>
+                      <CustomTableCell>
+                        {draft && renderOptionInput(row, draft)}
+                      </CustomTableCell>
+                    </>
+                  )}
+                </CustomTableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </TableContainer>
+
+      {filteredRows.length === 0 && (
+        <Box className="p-8 text-center">
+          <Typography className="text-secondaryText">
+            {searchQuery
+              ? "No matches found"
+              : isValidatorRole
+                ? "No eligible 0x01 or 0x02 validators found"
+                : "No builders found"}
+          </Typography>
+        </Box>
+      )}
+    </Box>
+  );
+};

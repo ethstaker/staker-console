@@ -126,7 +126,10 @@ export class BatchRunner {
   }
 
   retrySkipped(index: number) {
-    if (this.bundles[index]?.state !== TransactionState.skip) {
+    if (
+      this.bundles[index]?.state !== TransactionState.skip ||
+      this.bundles[index].canCheckStatus
+    ) {
       return;
     }
 
@@ -394,8 +397,8 @@ export class BatchRunner {
 
   private finish(index: number, decision: Decision) {
     if (decision === "skip") {
+      // Preserve an unresolved submission so retrySkipped cannot resend it.
       this.update(index, {
-        canCheckStatus: false,
         error: null,
         state: TransactionState.skip,
       });

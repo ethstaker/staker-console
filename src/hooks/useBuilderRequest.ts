@@ -1,11 +1,6 @@
 import BigNumber from "bignumber.js";
 import { useRef, useState } from "react";
-import {
-  useChainId,
-  useConnections,
-  useSendTransaction,
-  useWaitForTransactionReceipt,
-} from "wagmi";
+import { useChainId, useConnections, useSendTransaction } from "wagmi";
 
 import {
   getBuilderDepositContractAddress,
@@ -27,6 +22,8 @@ import {
   UnsignedTxRequest,
 } from "@/utils/offline";
 import { FeeLevel, getFeeLevel, isFeeLevelHigher } from "@/utils/queue";
+
+import { useReceipt } from "./useReceipt";
 
 interface BuilderRequest {
   to: `0x${string}`;
@@ -58,16 +55,8 @@ export const useBuilderRequest = () => {
     reset: resetSendTransaction,
   } = useSendTransaction();
 
-  const {
-    data: receipt,
-    isSuccess: isReceiptReceived,
-    error: confirmError,
-  } = useWaitForTransactionReceipt({
-    hash: txHash,
-  });
-
-  const isConfirmed = isReceiptReceived && receipt.status === "success";
-  const isReverted = isReceiptReceived && receipt.status === "reverted";
+  const { confirmError, checkStatus, receiptHash, isConfirmed } =
+    useReceipt(txHash);
 
   const sendRequest = async (request: BuilderRequest) => {
     setOfflineData(undefined);
@@ -230,7 +219,6 @@ export const useBuilderRequest = () => {
       (isPendingSignature || !txHash) &&
       !prepareError &&
       !feeReview,
-    isReverted,
     offlineData,
     offlineError,
     reset,
@@ -239,6 +227,7 @@ export const useBuilderRequest = () => {
     sendBuilderTopUp,
     sendError: sendError ?? (prepareError as unknown as typeof sendError),
     signAnyway,
-    txHash,
+    txHash: receiptHash,
+    checkStatus,
   };
 };

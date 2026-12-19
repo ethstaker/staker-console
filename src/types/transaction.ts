@@ -1,7 +1,4 @@
-import {
-  WaitForTransactionReceiptErrorType,
-  SendTransactionErrorType,
-} from "@wagmi/core";
+import { SendTransactionErrorType } from "@wagmi/core";
 import { TransactionSerializable } from "viem";
 
 import { Validator } from "./validator";
@@ -22,7 +19,7 @@ export interface Transaction {
   state: TransactionState;
   txHash?: `0x${string}`;
   signingError?: SendTransactionErrorType | null;
-  confirmationError?: WaitForTransactionReceiptErrorType | null;
+  confirmationError?: Error | null;
 }
 
 export interface OfflineTransactionDetails {

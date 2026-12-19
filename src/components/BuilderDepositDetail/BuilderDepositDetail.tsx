@@ -56,7 +56,7 @@ export const BuilderDepositDetail = ({
       </Box>
     )}
 
-    {state === TransactionState.skip && (
+    {state === TransactionState.skip && !txHash && (
       <Box className="mt-4">
         <Button
           color="primary"
@@ -102,7 +102,7 @@ export const BuilderDepositDetail = ({
               onRetry();
             }}
           >
-            Retry
+            {txHash ? "Check status" : "Retry"}
           </Button>
         </Box>
       </Box>

@@ -1,13 +1,13 @@
 import { Check, PriorityHigh } from "@mui/icons-material";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
-import { type WaitForTransactionReceiptErrorType } from "@wagmi/core";
 
 interface ConfirmingProps {
-  confirmationError: WaitForTransactionReceiptErrorType | null;
+  confirmationError: Error | null;
   confirmedMessage: string;
   confirmingMessage: string;
+  hash?: string;
   isWaiting?: boolean;
-  onRetry?: () => void;
+  onCheckStatus: () => void;
   success: boolean;
   waitingMessage: string;
 }
@@ -16,13 +16,19 @@ export const ProgressModalConfirming = ({
   confirmationError,
   confirmedMessage,
   confirmingMessage,
+  hash,
   isWaiting = false,
-  onRetry,
+  onCheckStatus,
   success,
   waitingMessage,
 }: ConfirmingProps) => {
   return (
     <>
+      {hash && !success && (
+        <Typography className="mb-2 break-all font-mono text-xs text-secondaryText">
+          Submitted transaction: {hash}
+        </Typography>
+      )}
       {success ? (
         <Box className="mb-4 flex items-center border border-success/30 bg-success/30 p-3">
           <Check className="mr-4 text-success" />
@@ -54,14 +60,14 @@ export const ProgressModalConfirming = ({
                 There was an error confirming the transaction
               </Typography>
             </Box>
-            {!!onRetry && (
+            {hash && (
               <Button
                 color="primary"
                 size="small"
                 variant="contained"
-                onClick={() => onRetry()}
+                onClick={onCheckStatus}
               >
-                Retry
+                Check status
               </Button>
             )}
           </Box>

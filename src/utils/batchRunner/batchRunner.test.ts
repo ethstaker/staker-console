@@ -266,8 +266,8 @@ describe("BatchRunner", () => {
     expect(deps.send).not.toHaveBeenCalled();
   });
 
-  it("lets the user stop waiting for a confirmation and skip it", async () => {
-    const { runner, snapshot } = setup({
+  it("can skip an unresolved submission without allowing resend", async () => {
+    const { deps, runner, snapshot } = setup({
       waitForStatus: vi.fn(() => new Promise<never>(() => {})),
     });
 
@@ -284,6 +284,9 @@ describe("BatchRunner", () => {
     runner.respond("skip");
 
     await vi.waitFor(() => expect(snapshot().isRunning).toBe(false));
+    runner.retrySkipped(0);
+    expect(snapshot().isRunning).toBe(false);
+    expect(deps.send).toHaveBeenCalledOnce();
     expect(states(snapshot())).toEqual([TransactionState.skip]);
   });
 

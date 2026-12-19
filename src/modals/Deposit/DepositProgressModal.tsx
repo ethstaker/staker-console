@@ -39,6 +39,7 @@ export const DepositProgressModal: React.FC<DepositProgressModalProps> = ({
     isConfirmed,
     isPendingSignature,
     confirmError,
+    checkStatus,
     offlineData,
     offlineError,
     reset,
@@ -214,8 +215,9 @@ export const DepositProgressModal: React.FC<DepositProgressModalProps> = ({
                 confirmationError={confirmError}
                 confirmedMessage="Transaction confirmed"
                 confirmingMessage="Waiting for transaction confirmation"
+                hash={txHash}
                 isWaiting={isPendingSignature || !!sendError}
-                onRetry={retryTransaction}
+                onCheckStatus={checkStatus}
                 success={isConfirmed}
                 waitingMessage="Waiting for signature"
               />

@@ -40,6 +40,7 @@ export const TopUpProgressModal: React.FC<TopUpProgressModalProps> = ({
     isConfirmed,
     isPendingSignature,
     confirmError,
+    checkStatus,
     offlineData,
     offlineError,
     reset,
@@ -187,8 +188,9 @@ export const TopUpProgressModal: React.FC<TopUpProgressModalProps> = ({
                 confirmationError={confirmError}
                 confirmedMessage="Transaction confirmed"
                 confirmingMessage="Waiting for transaction confirmation"
+                hash={txHash}
                 isWaiting={isPendingSignature || !!sendError}
-                onRetry={retryTransaction}
+                onCheckStatus={checkStatus}
                 success={isConfirmed}
                 waitingMessage="Waiting for signature"
               />

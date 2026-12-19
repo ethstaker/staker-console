@@ -58,7 +58,9 @@ export const TransactionDetail = ({
             {transaction.state === TransactionState.success &&
               "✓ Transaction confirmed!"}
             {transaction.state === TransactionState.error &&
-              "✗ Transaction failed"}
+              (transaction.txHash
+                ? "Check transaction status"
+                : "✗ Transaction failed")}
           </Typography>
         </Box>
       </Box>
@@ -93,7 +95,7 @@ export const TransactionDetail = ({
         </Box>
       )}
 
-      {transaction.state === TransactionState.skip && (
+      {transaction.state === TransactionState.skip && !transaction.txHash && (
         <Box className="mt-4">
           <Button
             color="primary"
@@ -141,7 +143,7 @@ export const TransactionDetail = ({
                 handleRetry(transaction.validator.pubkey);
               }}
             >
-              Retry
+              {transaction.txHash ? "Check status" : "Retry"}
             </Button>
           </Box>
         </Box>

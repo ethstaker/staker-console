@@ -3,7 +3,6 @@ import {
   getPublicClient,
   sendCalls,
   waitForCallsStatus,
-  waitForTransactionReceipt,
 } from "@wagmi/core";
 import { useEffect, useRef, useState } from "react";
 import { useChainId } from "wagmi";
@@ -23,6 +22,7 @@ import {
   simulateRequestBatch,
 } from "@/utils/requestSimulation";
 
+import { checkReceipt } from "./useReceipt";
 import { useSendMany } from "./useSendMany";
 
 export type { BatchBundleView } from "@/utils/batchRunner";
@@ -60,10 +60,13 @@ export const useBatchRequest = (type: QueueType, isOpen: boolean) => {
     },
     waitForStatus: async (id) => {
       const status = await waitForCallsStatus(config, { id, timeout: 0 });
-      const txHash = status.receipts?.[0]?.transactionHash;
+      let txHash = status.receipts?.[0]?.transactionHash;
 
-      if (status.status === "success" && txHash) {
-        await waitForTransactionReceipt(config, { chainId, hash: txHash });
+      if (status.status === "success") {
+        if (!txHash) {
+          throw new Error("Missing transaction hash. Check wallet status.");
+        }
+        txHash = await checkReceipt(chainId, txHash);
       }
 
       return {

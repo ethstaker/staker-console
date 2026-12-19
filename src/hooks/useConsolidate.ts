@@ -1,10 +1,5 @@
 import { useMemo, useState } from "react";
-import {
-  useChainId,
-  useConnections,
-  useSendTransaction,
-  useWaitForTransactionReceipt,
-} from "wagmi";
+import { useChainId, useConnections, useSendTransaction } from "wagmi";
 
 import { OfflineTransactionDetails } from "@/types";
 import {
@@ -18,6 +13,8 @@ import {
   resetUnsignedTx,
   UnsignedTxRequest,
 } from "@/utils/offline";
+
+import { useReceipt } from "./useReceipt";
 
 export const useConsolidate = () => {
   const chainId = useChainId();
@@ -40,16 +37,12 @@ export const useConsolidate = () => {
   } = useSendTransaction();
 
   const {
-    data: receipt,
-    isPending: isPendingConfirmation,
-    isSuccess: isReceiptReceived,
-    error: confirmError,
-  } = useWaitForTransactionReceipt({
-    hash: txHash,
-  });
-
-  const isConfirmed = isReceiptReceived && receipt.status === "success";
-  const isReverted = isReceiptReceived && receipt.status === "reverted";
+    confirmError,
+    checkStatus,
+    receiptHash,
+    isConfirmed,
+    isPendingConfirmation,
+  } = useReceipt(txHash);
 
   const sendConsolidate = async (
     source: `0x${string}`,
@@ -130,7 +123,6 @@ export const useConsolidate = () => {
     contractAddress,
     sendError,
     isConfirmed,
-    isReverted,
     isPendingConfirmation: isPendingConfirmation && !!txHash,
     isPendingSignature: (isPendingSignature || !txHash) && !queueError,
     isSendSuccess,
@@ -138,7 +130,8 @@ export const useConsolidate = () => {
     offlineError,
     queueError,
     sendConsolidate,
-    txHash,
+    txHash: receiptHash,
+    checkStatus,
     reset,
   };
 };

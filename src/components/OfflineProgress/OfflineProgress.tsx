@@ -26,10 +26,17 @@ export const OfflineProgress = ({
   queueError,
 }: OfflineProgressProps) => {
   const [signedTx, setSignedTx] = useState<`0x${string}` | undefined>();
+  const [submitting, setSubmitting] = useState(false);
   const [txError, setTxError] = useState<Error | undefined>();
 
-  const { confirmError, isConfirmed, reset, submitTransaction, txHash } =
-    useOfflineTransaction();
+  const {
+    checkStatus,
+    confirmError,
+    isConfirmed,
+    reset,
+    submitTransaction,
+    txHash,
+  } = useOfflineTransaction();
 
   const txDetails = useMemo(
     () => (offlineData ? JSON.stringify(offlineData.transaction, null, 2) : ""),
@@ -44,16 +51,19 @@ export const OfflineProgress = ({
   }, [offlineData]);
 
   const submitOfflineTransaction = async () => {
-    if (!signedTx || !offlineData) {
+    if (submitting || !signedTx || !offlineData) {
       return;
     }
 
+    setSubmitting(true);
     setTxError(undefined);
 
     try {
       await submitTransaction(signedTx, offlineData);
     } catch (e) {
       setTxError(e as Error);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -111,10 +121,18 @@ export const OfflineProgress = ({
           </Box>
           {txHash ? (
             <>
+              {txError && !isConfirmed && (
+                <Typography role="alert" className="text-sm text-warning">
+                  Broadcast was not acknowledged. Check the transaction hash
+                  before trying again.
+                </Typography>
+              )}
               <ProgressModalConfirming
                 confirmationError={confirmError}
                 confirmedMessage="Transaction confirmed"
                 confirmingMessage="Waiting for transaction confirmation"
+                hash={txHash}
+                onCheckStatus={checkStatus}
                 success={isConfirmed}
                 waitingMessage="Waiting for signature"
               />
@@ -141,7 +159,7 @@ export const OfflineProgress = ({
               </Box>
               <Box>
                 <Button
-                  disabled={!signedTx}
+                  disabled={!signedTx || submitting}
                   variant="contained"
                   onClick={submitOfflineTransaction}
                 >

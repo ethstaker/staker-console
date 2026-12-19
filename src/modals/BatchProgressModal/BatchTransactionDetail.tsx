@@ -80,7 +80,9 @@ export const BatchTransactionDetail = ({
         <Box>
           <Typography className="text-xs text-secondaryText">Status</Typography>
           <Typography className="text-sm text-white">
-            {STATUS_TEXT[bundle.state]}
+            {bundle.state === TransactionState.skip && bundle.canCheckStatus
+              ? "Skipped after submission. Check your wallet for confirmation."
+              : STATUS_TEXT[bundle.state]}
           </Typography>
           {bundle.state === TransactionState.confirming && (
             <Link
@@ -177,21 +179,23 @@ export const BatchTransactionDetail = ({
         </Box>
       )}
 
-      {bundle.state === TransactionState.skip && canRetrySkipped && (
-        <Box className="mt-4">
-          <Button
-            color="primary"
-            size="small"
-            variant="outlined"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRetry();
-            }}
-          >
-            Retry
-          </Button>
-        </Box>
-      )}
+      {bundle.state === TransactionState.skip &&
+        !bundle.canCheckStatus &&
+        canRetrySkipped && (
+          <Box className="mt-4">
+            <Button
+              color="primary"
+              size="small"
+              variant="outlined"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRetry();
+              }}
+            >
+              Retry
+            </Button>
+          </Box>
+        )}
 
       {bundle.error && (
         <Box className="mt-4">

@@ -1,10 +1,5 @@
 import { useMemo, useState } from "react";
-import {
-  useChainId,
-  useConnections,
-  useSendTransaction,
-  useWaitForTransactionReceipt,
-} from "wagmi";
+import { useChainId, useConnections, useSendTransaction } from "wagmi";
 
 import { OfflineTransactionDetails } from "@/types";
 import {
@@ -18,6 +13,8 @@ import {
   getContractAddress,
   getWithdrawalQueue,
 } from "@/utils/withdraw";
+
+import { useReceipt } from "./useReceipt";
 
 export const useWithdraw = () => {
   const chainId = useChainId();
@@ -41,16 +38,12 @@ export const useWithdraw = () => {
   } = useSendTransaction();
 
   const {
-    data: receipt,
-    isPending: isPendingConfirmation,
-    isSuccess: isReceiptReceived,
-    error: confirmError,
-  } = useWaitForTransactionReceipt({
-    hash: txHash,
-  });
-
-  const isConfirmed = isReceiptReceived && receipt.status === "success";
-  const isReverted = isReceiptReceived && receipt.status === "reverted";
+    confirmError,
+    checkStatus,
+    receiptHash,
+    isConfirmed,
+    isPendingConfirmation,
+  } = useReceipt(txHash);
 
   const sendWithdraw = async (pubkey: `0x${string}`, amount: string) => {
     setOfflineData(undefined);
@@ -130,7 +123,6 @@ export const useWithdraw = () => {
     contractAddress,
     sendError,
     isConfirmed,
-    isReverted,
     isPendingConfirmation: isPendingConfirmation && !!txHash,
     isPendingSignature:
       hasStarted && (isPendingSignature || !txHash) && !queueError,
@@ -140,6 +132,7 @@ export const useWithdraw = () => {
     queueError,
     reset,
     sendWithdraw,
-    txHash,
+    txHash: receiptHash,
+    checkStatus,
   };
 };

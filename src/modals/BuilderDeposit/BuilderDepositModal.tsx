@@ -116,9 +116,7 @@ export const BuilderDepositModal: React.FC<BuilderDepositModalProps> = ({
     totalCost.isGreaterThan(walletBalance);
 
   const activeErrorMessage =
-    request.sendError?.message ??
-    request.confirmError?.message ??
-    (request.isReverted ? "Transaction reverted on-chain" : undefined);
+    request.sendError?.message ?? request.confirmError?.message;
   const activeError = activeErrorMessage !== undefined;
 
   const getState = (index: number): TransactionState => {
@@ -216,11 +214,18 @@ export const BuilderDepositModal: React.FC<BuilderDepositModalProps> = ({
     if (activeIndex === null) {
       return;
     }
+    if (request.txHash) {
+      request.checkStatus();
+      return;
+    }
     request.reset();
     sendAt(activeIndex);
   };
 
   const retrySkipped = (index: number) => {
+    if (txHashes[index]) {
+      return;
+    }
     setStates((current) =>
       current.map((state, i) =>
         i === index ? TransactionState.pending : state,

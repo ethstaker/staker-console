@@ -1,22 +1,24 @@
 import { useState } from "react";
-import { parseTransaction, recoverTransactionAddress } from "viem";
-import { useConnection, useWaitForTransactionReceipt } from "wagmi";
+import { keccak256, parseTransaction, recoverTransactionAddress } from "viem";
+import { useConnection } from "wagmi";
 import { getPublicClient } from "wagmi/actions";
 
 import { wagmiAdapter } from "@/config/appkit";
 import { OfflineTransactionDetails } from "@/types";
+
+import { useReceipt } from "./useReceipt";
 
 export const useOfflineTransaction = () => {
   const { address } = useConnection();
   const [txHash, setTxHash] = useState<`0x${string}` | undefined>();
 
   const {
-    isPending: isPendingConfirmation,
-    isSuccess: isConfirmed,
-    error: confirmError,
-  } = useWaitForTransactionReceipt({
-    hash: txHash,
-  });
+    confirmError,
+    checkStatus,
+    receiptHash,
+    isConfirmed,
+    isPendingConfirmation,
+  } = useReceipt(txHash);
 
   const submitTransaction = async (
     hash: `0x${string}`,
@@ -111,11 +113,14 @@ export const useOfflineTransaction = () => {
       );
     }
 
-    const transactionHash = await client?.sendRawTransaction({
+    // Compute and retain the hash before broadcast so a timeout still allows
+    // checking status rather than double-broadcasting.
+    const transactionHash = keccak256(hash);
+    setTxHash(transactionHash);
+
+    await client.sendRawTransaction({
       serializedTransaction: hash,
     });
-
-    setTxHash(transactionHash);
 
     return transactionHash;
   };
@@ -130,6 +135,7 @@ export const useOfflineTransaction = () => {
     isPendingConfirmation,
     reset,
     submitTransaction,
-    txHash,
+    txHash: receiptHash,
+    checkStatus,
   };
 };

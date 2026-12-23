@@ -2,13 +2,15 @@ import { GetPublicClientReturnType } from "@wagmi/core";
 import BigNumber from "bignumber.js";
 import { formatEther, formatGwei } from "viem";
 
-import { Queue } from "@/types";
+import { Queue, QueueType } from "@/types";
 
 const EXCESS_INHIBITOR =
   "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
 
+const MAX_PAYABLE_EXCESS = 4096n;
+
 // https://eips.ethereum.org/EIPS/eip-7002#fee-calculation
-const getRequiredFee = (queueLength: bigint): bigint => {
+export const getRequiredFee = (queueLength: bigint): bigint => {
   let i = 1n;
   let output = 0n;
   let numeratorAccum = 17n; // factor * denominator
@@ -54,9 +56,7 @@ export const getQueue = async (
   const length = BigInt(queueLengthHex);
 
   const appendedFeeSize = length + BigInt(addition);
-  // exp(4096 / 17) already exceeds a uint256. Bound the series before
-  // iterating over a potentially corrupt RPC response.
-  if (appendedFeeSize > 4096n) return;
+  if (appendedFeeSize > MAX_PAYABLE_EXCESS) return;
   const fee = getRequiredFee(appendedFeeSize);
   if (fee >= 1n << 256n) return;
 
@@ -89,12 +89,27 @@ export const isFeeLevelHigher = (level: FeeLevel, than: FeeLevel): boolean =>
 
 const GWEI = 10n ** 9n;
 
-// Approval and comparison messages must distinguish fees even one wei apart.
 export const formatExactFee = (fee: bigint): string => {
   if (fee < GWEI) return `${fee} wei`;
   if (fee <= 100000n * GWEI) return `${formatGwei(fee)} Gwei`;
   return `${formatEther(fee)} ETH`;
 };
+
+export class QueueFeeError extends Error {
+  readonly queueType: QueueType;
+  readonly fee: bigint;
+  readonly approvedFee: bigint;
+
+  constructor(queueType: QueueType, fee: bigint, approvedFee: bigint) {
+    super(
+      `The current ${queueType} queue fee (${formatExactFee(fee)}) is above the queue fee you approved (${formatExactFee(approvedFee)}).`,
+    );
+    this.name = "QueueFeeError";
+    this.queueType = queueType;
+    this.fee = fee;
+    this.approvedFee = approvedFee;
+  }
+}
 
 export const formatFee = (fee: bigint): string => {
   if (fee < GWEI) {

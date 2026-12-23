@@ -54,11 +54,13 @@ export const QueueWarning = ({ type, onApprovedFee }: QueueWarningProps) => {
         ? queue?.fee
         : undefined,
     );
+
+    return () => onApprovedFee(undefined);
   }, [requiresConfirmation, acknowledged, onApprovedFee, queue, isError]);
 
   if (isError) {
     return (
-      <WarningAlert title={`Unable to check ${type} fee`} type="error">
+      <WarningAlert title={`Unable to check ${type} queue fee`} type="error">
         <Box className="flex items-center justify-between gap-3">
           <Typography className="text-sm text-white">
             Failed to load the current {type} queue fee.
@@ -79,7 +81,7 @@ export const QueueWarning = ({ type, onApprovedFee }: QueueWarningProps) => {
   if (!queue) {
     return (
       <Typography className="mb-4 text-sm text-secondaryText">
-        Checking current {type} fee...
+        Checking current {type} queue fee...
       </Typography>
     );
   }
@@ -87,7 +89,7 @@ export const QueueWarning = ({ type, onApprovedFee }: QueueWarningProps) => {
   return (
     <>
       <Typography className="mb-3 text-sm text-secondaryText">
-        Maximum approved {type} fee per request:{" "}
+        Current {type} queue fee per request:{" "}
         <Typography
           component="span"
           className="font-mono text-sm font-semibold text-white"
@@ -109,7 +111,7 @@ export const QueueWarning = ({ type, onApprovedFee }: QueueWarningProps) => {
             }
             label={
               <Typography className="text-sm text-white">
-                I understand the fee is unusually high and wish to proceed
+                I understand the queue fee is unusually high and wish to proceed
                 anyway.
               </Typography>
             }

@@ -40,7 +40,6 @@ export const UpgradeConfirmModal: React.FC<UpgradeConfirmModalProps> = ({
 
   useEffect(() => {
     if (!open) {
-      setApprovedFee(undefined);
       setAcknowledged(false);
     }
   }, [open]);

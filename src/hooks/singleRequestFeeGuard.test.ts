@@ -14,7 +14,6 @@ vi.mock("react", () => ({
   useState: (value: unknown) => [value, mocks.setState],
 }));
 
-// Keep background receipt queries out of these pre-signing tests.
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({}) }));
 
 vi.mock("@/config/appkit", () => ({
@@ -63,7 +62,7 @@ describe("single request fee limits", () => {
     expect(mocks.send).not.toHaveBeenCalled();
     expect(mocks.setState).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringMatching(/exceeds your approved maximum/),
+        message: expect.stringMatching(/is above the queue fee you approved/),
       }),
     );
   });
@@ -78,11 +77,23 @@ describe("single request fee limits", () => {
       expect(mocks.setState).toHaveBeenCalledWith(
         expect.objectContaining({
           message: expect.stringContaining(
-            `${type} fee (0.011049088412047011 ETH) exceeds your approved maximum (0.01104908841204701 ETH)`,
+            `${type} queue fee (0.011049088412047011 ETH) is above the queue fee you approved (0.01104908841204701 ETH)`,
           ),
         }),
       );
     }
+  });
+
+  it("accepts a higher fee once it is approved, but nothing above it", async () => {
+    mocks.queue.mockResolvedValue({ length: 0n, fee: 11n });
+    await useWithdraw(10n).sendWithdraw(pubkey, "0", 11n);
+    await useConsolidate(10n).sendConsolidate(pubkey, pubkey, 11n);
+    expect(mocks.send).toHaveBeenCalledTimes(2);
+
+    mocks.queue.mockResolvedValue({ length: 0n, fee: 12n });
+    await useWithdraw(10n).sendWithdraw(pubkey, "0", 11n);
+    await useConsolidate(10n).sendConsolidate(pubkey, pubkey, 11n);
+    expect(mocks.send).toHaveBeenCalledTimes(2);
   });
 
   it.each([9n, 10n])(

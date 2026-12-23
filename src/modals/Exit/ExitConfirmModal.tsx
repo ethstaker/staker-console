@@ -47,7 +47,6 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
 
   useEffect(() => {
     if (!open) {
-      setApprovedFee(undefined);
       setConfirmationText("");
     }
   }, [open]);

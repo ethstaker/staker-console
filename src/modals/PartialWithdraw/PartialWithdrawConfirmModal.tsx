@@ -53,7 +53,6 @@ export const PartialWithdrawConfirmModal: React.FC<
 
   useEffect(() => {
     if (!open) {
-      setApprovedFee(undefined);
       setAcknowledged(false);
     }
   }, [open]);

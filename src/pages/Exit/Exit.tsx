@@ -65,7 +65,14 @@ const Exit: React.FC = () => {
     setShowConfirmModal(false);
   };
 
-  const handleCloseProgressModal = () => {
+  const handleSubmitted = (submittedPubkeys: string[]) => {
+    setSelectedValidators((prev) =>
+      prev.filter((pubkey) => !submittedPubkeys.includes(pubkey)),
+    );
+  };
+
+  const handleCloseProgressModal = (submittedPubkeys: string[] = []) => {
+    handleSubmitted(submittedPubkeys);
     setShowProgressModal(false);
     setPreferSync(false);
   };
@@ -80,6 +87,9 @@ const Exit: React.FC = () => {
       withdrawalAmount: "0",
     }));
   }, [selectedValidatorData]);
+
+  const isBatch =
+    allowSendMany && !preferSync && selectedValidatorData.length > 1;
 
   const isOffline = useMemo(() => {
     return currentConnection?.connector?.id === "offline";
@@ -148,16 +158,19 @@ const Exit: React.FC = () => {
         onConfirm={handleConfirmExit}
       />
 
-      {allowSendMany && !preferSync && selectedValidatorData.length > 1 ? (
+      {isBatch ? (
         <ExitBatchProgressModal
           open={showProgressModal}
           onClose={handleCloseProgressModal}
+          onSubmitted={handleSubmitted}
           onUseSync={() => setPreferSync(true)}
           validators={selectedValidatorData}
         />
       ) : isOffline ? (
         <OfflineMultiModal
           maxFee={maxFee}
+          onFeeAccepted={setMaxFee}
+          onSubmitted={handleSubmitted}
           open={showProgressModal}
           onClose={handleCloseProgressModal}
           title="Offline Exit"
@@ -167,6 +180,7 @@ const Exit: React.FC = () => {
       ) : (
         <ExitProgressModal
           maxFee={maxFee}
+          onFeeAccepted={setMaxFee}
           open={showProgressModal}
           onClose={handleCloseProgressModal}
           withdrawals={withdrawalEntries}

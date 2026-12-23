@@ -14,7 +14,8 @@ import { Transaction, TransactionState, WithdrawalEntry } from "@/types";
 interface ExitProgressModalProps {
   maxFee: bigint;
   open: boolean;
-  onClose: () => void;
+  onClose: (submittedPubkeys: string[]) => void;
+  onFeeAccepted: (fee: bigint) => void;
   withdrawals: WithdrawalEntry[];
 }
 
@@ -22,6 +23,7 @@ export const ExitProgressModal: React.FC<ExitProgressModalProps> = ({
   maxFee,
   open,
   onClose,
+  onFeeAccepted,
   withdrawals,
 }) => {
   const { refetch: refetchValidators } = useValidators();
@@ -35,8 +37,8 @@ export const ExitProgressModal: React.FC<ExitProgressModalProps> = ({
   );
 
   const processTransaction = useMemo(
-    () => (transaction: Transaction) => {
-      sendWithdraw(transaction.validator.pubkey, "0");
+    () => (transaction: Transaction, approvedFee?: bigint) => {
+      sendWithdraw(transaction.validator.pubkey, "0", approvedFee);
     },
     [sendWithdraw],
   );
@@ -46,6 +48,7 @@ export const ExitProgressModal: React.FC<ExitProgressModalProps> = ({
     completedCount,
     handleRetry,
     handleSkip,
+    submittedPubkeys,
     transactions,
     setTransactions,
   } = useTransactions<Transaction>({
@@ -73,11 +76,12 @@ export const ExitProgressModal: React.FC<ExitProgressModalProps> = ({
   }, [open]);
 
   const handleRowClick = (index: number, state: TransactionState) => {
-    // Only allow clicking on completed, error, or skip states
+    // Only allow clicking on completed, error, review, or skip states
     if (
       [
         TransactionState.success,
         TransactionState.error,
+        TransactionState.review,
         TransactionState.skip,
       ].includes(state)
     ) {
@@ -90,7 +94,7 @@ export const ExitProgressModal: React.FC<ExitProgressModalProps> = ({
       refetchValidators();
       navigate("/dashboard");
     } else {
-      onClose();
+      onClose(submittedPubkeys);
     }
   };
 
@@ -165,6 +169,7 @@ export const ExitProgressModal: React.FC<ExitProgressModalProps> = ({
                     cursor:
                       tx.state === TransactionState.success ||
                       tx.state === TransactionState.error ||
+                      tx.state === TransactionState.review ||
                       tx.state === TransactionState.skip
                         ? "pointer"
                         : "default",
@@ -172,6 +177,7 @@ export const ExitProgressModal: React.FC<ExitProgressModalProps> = ({
                       backgroundColor:
                         tx.state === TransactionState.success ||
                         tx.state === TransactionState.error ||
+                        tx.state === TransactionState.review ||
                         tx.state === TransactionState.skip
                           ? "rgba(255, 255, 255, 0.05)"
                           : "rgba(255, 255, 255, 0.02)",
@@ -207,6 +213,7 @@ export const ExitProgressModal: React.FC<ExitProgressModalProps> = ({
                     isLast={index < transactions.length - 1}
                     handleRetry={handleRetry}
                     handleSkip={handleSkip}
+                    onFeeAccepted={onFeeAccepted}
                     transaction={tx}
                   />
                 </Collapse>

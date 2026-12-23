@@ -156,7 +156,14 @@ const Consolidate: React.FC = () => {
     setShowConfirmModal(false);
   };
 
-  const handleCloseProgressModal = () => {
+  const handleSubmitted = (submittedPubkeys: string[]) => {
+    setSourcePubkeys((prev) =>
+      prev.filter((pubkey) => !submittedPubkeys.includes(pubkey)),
+    );
+  };
+
+  const handleCloseProgressModal = (submittedPubkeys: string[] = []) => {
+    handleSubmitted(submittedPubkeys);
     setShowProgressModal(false);
     setPreferSync(false);
   };
@@ -171,6 +178,8 @@ const Consolidate: React.FC = () => {
       targetValidator,
     }));
   }, [targetValidator, sourceValidators]);
+
+  const isBatch = allowSendMany && !preferSync && sourceValidators.length > 1;
 
   const isOffline = useMemo(() => {
     return currentConnection?.connector?.id === "offline";
@@ -338,10 +347,11 @@ const Consolidate: React.FC = () => {
             onConfirm={handleConfirmConsolidate}
           />
 
-          {allowSendMany && !preferSync && sourceValidators.length > 1 ? (
+          {isBatch ? (
             <ConsolidateBatchProgressModal
               open={showProgressModal}
               onClose={handleCloseProgressModal}
+              onSubmitted={handleSubmitted}
               onUseSync={() => setPreferSync(true)}
               targetValidator={targetValidator}
               sourceValidators={sourceValidators}
@@ -349,6 +359,8 @@ const Consolidate: React.FC = () => {
           ) : isOffline ? (
             <OfflineMultiModal
               maxFee={maxFee}
+              onFeeAccepted={setMaxFee}
+              onSubmitted={handleSubmitted}
               open={showProgressModal}
               onClose={handleCloseProgressModal}
               title="Offline Consolidate"
@@ -358,6 +370,7 @@ const Consolidate: React.FC = () => {
           ) : (
             <ConsolidateProgressModal
               maxFee={maxFee}
+              onFeeAccepted={setMaxFee}
               open={showProgressModal}
               onClose={handleCloseProgressModal}
               consolidateEntries={consolidateEntries}

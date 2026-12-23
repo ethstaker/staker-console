@@ -13,7 +13,8 @@ import { ConsolidateEntry, Transaction, TransactionState } from "@/types";
 interface UpgradeProgressModalProps {
   maxFee: bigint;
   open: boolean;
-  onClose: () => void;
+  onClose: (submittedPubkeys: string[]) => void;
+  onFeeAccepted: (fee: bigint) => void;
   consolidateEntries: ConsolidateEntry[];
 }
 
@@ -21,6 +22,7 @@ export const UpgradeProgressModal: React.FC<UpgradeProgressModalProps> = ({
   maxFee,
   open,
   onClose,
+  onFeeAccepted,
   consolidateEntries,
 }) => {
   const { contractAddress, sendConsolidate, reset, ...consolidateProps } =
@@ -33,9 +35,9 @@ export const UpgradeProgressModal: React.FC<UpgradeProgressModalProps> = ({
   );
 
   const processTransaction = useMemo(
-    () => (transaction: Transaction) => {
+    () => (transaction: Transaction, approvedFee?: bigint) => {
       const validator = transaction.validator;
-      sendConsolidate(validator.pubkey, validator.pubkey);
+      sendConsolidate(validator.pubkey, validator.pubkey, approvedFee);
     },
     [sendConsolidate],
   );
@@ -45,6 +47,7 @@ export const UpgradeProgressModal: React.FC<UpgradeProgressModalProps> = ({
     completedCount,
     handleRetry,
     handleSkip,
+    submittedPubkeys,
     transactions,
     setTransactions,
   } = useTransactions({
@@ -72,11 +75,12 @@ export const UpgradeProgressModal: React.FC<UpgradeProgressModalProps> = ({
   }, [open]);
 
   const handleRowClick = (index: number, state: TransactionState) => {
-    // Only allow clicking on completed, error, or skip states
+    // Only allow clicking on completed, error, review, or skip states
     if (
       [
         TransactionState.success,
         TransactionState.error,
+        TransactionState.review,
         TransactionState.skip,
       ].includes(state)
     ) {
@@ -88,7 +92,7 @@ export const UpgradeProgressModal: React.FC<UpgradeProgressModalProps> = ({
     if (allCompleted) {
       navigate("/dashboard");
     } else {
-      onClose();
+      onClose(submittedPubkeys);
     }
   };
 
@@ -163,6 +167,7 @@ export const UpgradeProgressModal: React.FC<UpgradeProgressModalProps> = ({
                     cursor:
                       tx.state === TransactionState.success ||
                       tx.state === TransactionState.error ||
+                      tx.state === TransactionState.review ||
                       tx.state === TransactionState.skip
                         ? "pointer"
                         : "default",
@@ -170,6 +175,7 @@ export const UpgradeProgressModal: React.FC<UpgradeProgressModalProps> = ({
                       backgroundColor:
                         tx.state === TransactionState.success ||
                         tx.state === TransactionState.error ||
+                        tx.state === TransactionState.review ||
                         tx.state === TransactionState.skip
                           ? "rgba(255, 255, 255, 0.05)"
                           : "rgba(255, 255, 255, 0.02)",
@@ -205,6 +211,7 @@ export const UpgradeProgressModal: React.FC<UpgradeProgressModalProps> = ({
                     isLast={index < transactions.length - 1}
                     handleRetry={handleRetry}
                     handleSkip={handleSkip}
+                    onFeeAccepted={onFeeAccepted}
                     transaction={tx}
                   />
                 </Collapse>

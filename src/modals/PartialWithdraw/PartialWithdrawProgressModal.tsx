@@ -19,13 +19,14 @@ interface WithdrawTransaction extends Transaction {
 interface PartialWithdrawProgressModalProps {
   maxFee: bigint;
   open: boolean;
-  onClose: () => void;
+  onClose: (submittedPubkeys: string[]) => void;
+  onFeeAccepted: (fee: bigint) => void;
   withdrawals: WithdrawalEntry[];
 }
 
 export const PartialWithdrawProgressModal: React.FC<
   PartialWithdrawProgressModalProps
-> = ({ maxFee, open, onClose, withdrawals }) => {
+> = ({ maxFee, open, onClose, onFeeAccepted, withdrawals }) => {
   const { refetch: refetchValidators } = useValidators();
   const { contractAddress, sendWithdraw, reset, ...withdrawProps } =
     useWithdraw(maxFee);
@@ -37,8 +38,12 @@ export const PartialWithdrawProgressModal: React.FC<
   );
 
   const processTransaction = useMemo(
-    () => (transaction: WithdrawTransaction) => {
-      sendWithdraw(transaction.validator.pubkey, transaction.amount);
+    () => (transaction: WithdrawTransaction, approvedFee?: bigint) => {
+      sendWithdraw(
+        transaction.validator.pubkey,
+        transaction.amount,
+        approvedFee,
+      );
     },
     [sendWithdraw],
   );
@@ -48,6 +53,7 @@ export const PartialWithdrawProgressModal: React.FC<
     completedCount,
     handleRetry,
     handleSkip,
+    submittedPubkeys,
     transactions,
     setTransactions,
   } = useTransactions<WithdrawTransaction>({
@@ -77,11 +83,12 @@ export const PartialWithdrawProgressModal: React.FC<
   }, [open]);
 
   const handleRowClick = (index: number, state: TransactionState) => {
-    // Only allow clicking on completed, error, or skip states
+    // Only allow clicking on completed, error, review, or skip states
     if (
       [
         TransactionState.success,
         TransactionState.error,
+        TransactionState.review,
         TransactionState.skip,
       ].includes(state)
     ) {
@@ -94,7 +101,7 @@ export const PartialWithdrawProgressModal: React.FC<
       refetchValidators();
       navigate("/dashboard");
     } else {
-      onClose();
+      onClose(submittedPubkeys);
     }
   };
 
@@ -169,6 +176,7 @@ export const PartialWithdrawProgressModal: React.FC<
                     cursor:
                       tx.state === TransactionState.success ||
                       tx.state === TransactionState.error ||
+                      tx.state === TransactionState.review ||
                       tx.state === TransactionState.skip
                         ? "pointer"
                         : "default",
@@ -176,6 +184,7 @@ export const PartialWithdrawProgressModal: React.FC<
                       backgroundColor:
                         tx.state === TransactionState.success ||
                         tx.state === TransactionState.error ||
+                        tx.state === TransactionState.review ||
                         tx.state === TransactionState.skip
                           ? "rgba(255, 255, 255, 0.05)"
                           : "rgba(255, 255, 255, 0.02)",
@@ -211,6 +220,7 @@ export const PartialWithdrawProgressModal: React.FC<
                     isLast={index < transactions.length - 1}
                     handleRetry={handleRetry}
                     handleSkip={handleSkip}
+                    onFeeAccepted={onFeeAccepted}
                     transaction={tx}
                   />
                 </Collapse>

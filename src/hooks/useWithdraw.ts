@@ -13,7 +13,7 @@ import {
   resetUnsignedTx,
   UnsignedTxRequest,
 } from "@/utils/offline";
-import { formatExactFee } from "@/utils/queue";
+import { QueueFeeError } from "@/utils/queue";
 import {
   generateWithdrawalCalldata,
   getContractAddress,
@@ -53,7 +53,11 @@ export const useWithdraw = (maxFee: bigint) => {
   const isConfirmed = isReceiptReceived && receipt.status === "success";
   const isReverted = isReceiptReceived && receipt.status === "reverted";
 
-  const sendWithdraw = async (pubkey: `0x${string}`, amount: string) => {
+  const sendWithdraw = async (
+    pubkey: `0x${string}`,
+    amount: string,
+    approvedFee?: bigint,
+  ) => {
     setOfflineData(undefined);
     setOfflineError(undefined);
     setTxHash(undefined);
@@ -70,12 +74,10 @@ export const useWithdraw = (maxFee: bigint) => {
       return;
     }
 
-    if (queue.fee > maxFee) {
-      setQueueError(
-        new Error(
-          `The current withdrawal fee (${formatExactFee(queue.fee)}) exceeds your approved maximum (${formatExactFee(maxFee)}). Close this dialog and review the updated fee.`,
-        ),
-      );
+    const feeLimit = approvedFee ?? maxFee;
+
+    if (queue.fee > feeLimit) {
+      setQueueError(new QueueFeeError("withdrawal", queue.fee, feeLimit));
       return;
     }
 

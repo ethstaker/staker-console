@@ -54,8 +54,8 @@ export const BatchFeeSetup = ({
           Each {label} pays a fee to the {queueType} queue on top of gas. The
           fee climbs quickly when many requests are submitted close together,
           and drops just as quickly once the queue clears up. Your own requests
-          add to the queue too, so each batched transaction in this can cost
-          more than the one before it.
+          add to the queue too, so each batched transaction can cost more than
+          the one before it.
         </Typography>
         <Typography className="text-sm leading-[1.6] text-white">
           Set the most you are willing to pay per request. If a
@@ -77,7 +77,7 @@ export const BatchFeeSetup = ({
 
         <Box className="flex flex-col gap-1">
           <Typography className="text-sm font-semibold text-white">
-            Maximum fee per request
+            Maximum queue fee per request
           </Typography>
           <FeeInput
             isInvalid={maxFee === null}
@@ -92,7 +92,7 @@ export const BatchFeeSetup = ({
           </Typography>
           {maxFee !== null && !!currentFee && currentFee > maxFee && (
             <Typography className="text-xs text-warning">
-              The current fee is already above this maximum, so the first
+              The current queue fee is already above this maximum, so the first
               transaction will pause for your review.
             </Typography>
           )}

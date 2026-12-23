@@ -9,13 +9,14 @@ import { generateWithdrawalCalldata } from "@/utils/withdraw";
 interface PartialWithdrawBatchProgressModalProps {
   open: boolean;
   onClose: () => void;
+  onSubmitted: (pubkeys: string[]) => void;
   onUseSync: () => void;
   withdrawals: WithdrawalEntry[];
 }
 
 export const PartialWithdrawBatchProgressModal: React.FC<
   PartialWithdrawBatchProgressModalProps
-> = ({ open, onClose, onUseSync, withdrawals }) => {
+> = ({ open, onClose, onSubmitted, onUseSync, withdrawals }) => {
   const { refetch: refetchValidators } = useValidators();
   const navigate = useNavigate();
 
@@ -38,6 +39,7 @@ export const PartialWithdrawBatchProgressModal: React.FC<
         refetchValidators();
         navigate("/dashboard");
       }}
+      onSubmitted={onSubmitted}
       onUseSync={onUseSync}
       open={open}
       queueType="withdrawal"

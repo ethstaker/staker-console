@@ -32,7 +32,7 @@ interface ConsolidateConfirmModalProps {
   addedBalance: number;
   sweptBalance: number;
   newBalance: number;
-  onConfirm: () => void;
+  onConfirm: (fee: bigint) => void;
 }
 
 export const ConsolidateConfirmModal: React.FC<
@@ -50,7 +50,7 @@ export const ConsolidateConfirmModal: React.FC<
   const { data: validatorData } = useValidators();
   const [acknowledged, setAcknowledged] = useState<boolean>(false);
   const [ackExternal, setAckExternal] = useState<boolean>(false);
-  const [feeAcknowledged, setFeeAcknowledged] = useState<boolean>(true);
+  const [approvedFee, setApprovedFee] = useState<bigint>();
 
   useEffect(() => {
     if (!open) {
@@ -70,8 +70,12 @@ export const ConsolidateConfirmModal: React.FC<
   };
 
   const handleConfirm = () => {
-    if (acknowledged && feeAcknowledged) {
-      onConfirm();
+    if (
+      acknowledged &&
+      (!isExternalValidator || ackExternal) &&
+      approvedFee !== undefined
+    ) {
+      onConfirm(approvedFee);
     }
   };
 
@@ -113,10 +117,7 @@ export const ConsolidateConfirmModal: React.FC<
           </Box>
 
           <Box className="flex flex-col flex-1 px-6">
-            <QueueWarning
-              type="consolidation"
-              onFeeAcknowledgedChange={setFeeAcknowledged}
-            />
+            <QueueWarning type="consolidation" onApprovedFee={setApprovedFee} />
 
             <Typography variant="h6" className="mb-3 font-semibold text-white">
               Target Validator
@@ -296,7 +297,7 @@ export const ConsolidateConfirmModal: React.FC<
                 disabled={
                   !acknowledged ||
                   (isExternalValidator && !ackExternal) ||
-                  !feeAcknowledged
+                  approvedFee === undefined
                 }
               >
                 Sign

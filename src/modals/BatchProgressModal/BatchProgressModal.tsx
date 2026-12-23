@@ -7,7 +7,7 @@ import {
   Typography,
 } from "@mui/material";
 import clsx from "clsx";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import { TransactionStatus } from "@/components/TransactionState";
 import { useBatchRequest } from "@/hooks/useBatchRequest";
@@ -28,6 +28,7 @@ interface BatchProgressModalProps {
   label: string;
   onClose: () => void;
   onFinish: () => void;
+  onSubmitted: (pubkeys: string[]) => void;
   onUseSync: () => void;
   open: boolean;
   queueType: QueueType;
@@ -47,6 +48,7 @@ export const BatchProgressModal: React.FC<BatchProgressModalProps> = ({
   label,
   onClose,
   onFinish,
+  onSubmitted,
   onUseSync,
   open,
   queueType,
@@ -118,6 +120,28 @@ export const BatchProgressModal: React.FC<BatchProgressModalProps> = ({
     setSetupStep(atomicStatus === "ready" ? "upgrade" : "fee");
     // eslint-disable-next-line @eslint-react/exhaustive-deps -- runs once each time the modal opens; the hook's functions and buildRequests are re-created every render, so listing them would wipe progress on every render
   }, [open]);
+
+  const reportedRequestsRef = useRef(new Set<BatchRequest>());
+
+  useEffect(() => {
+    const isSigning = bundles.some(
+      (bundle) => bundle.state === TransactionState.signing,
+    );
+
+    if (open || isSigning) {
+      return;
+    }
+
+    const unreported = bundles
+      .filter((bundle) => bundle.isSubmitted)
+      .flatMap((bundle) => bundle.requests)
+      .filter((request) => !reportedRequestsRef.current.has(request));
+
+    if (unreported.length > 0) {
+      unreported.forEach((request) => reportedRequestsRef.current.add(request));
+      onSubmitted(unreported.map((request) => request.pubkey));
+    }
+  }, [bundles, onSubmitted, open]);
 
   const activeState =
     activeIndex === null ? undefined : bundles[activeIndex]?.state;

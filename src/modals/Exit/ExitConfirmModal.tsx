@@ -29,7 +29,7 @@ interface ExitConfirmModalProps {
   selectedValidators: Validator[];
   walletAddress: string;
   totalExitAmount: number;
-  onConfirm: () => void;
+  onConfirm: (fee: bigint) => void;
 }
 
 export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
@@ -43,7 +43,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
   const { address } = useConnection();
   const { data: walletBalanceResponse } = useBalance({ address });
   const [confirmationText, setConfirmationText] = useState("");
-  const [feeAcknowledged, setFeeAcknowledged] = useState(true);
+  const [approvedFee, setApprovedFee] = useState<bigint>();
 
   useEffect(() => {
     if (!open) {
@@ -83,8 +83,8 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
     confirmationText.toLowerCase().trim() === "unstake funds";
 
   const handleConfirm = () => {
-    if (isConfirmationValid && feeAcknowledged) {
-      onConfirm();
+    if (isConfirmationValid && approvedFee !== undefined) {
+      onConfirm(approvedFee);
     }
   };
 
@@ -120,10 +120,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
           </Box>
 
           <Box className="flex flex-col flex-1 px-6">
-            <QueueWarning
-              type="withdrawal"
-              onFeeAcknowledgedChange={setFeeAcknowledged}
-            />
+            <QueueWarning type="withdrawal" onApprovedFee={setApprovedFee} />
 
             <Typography variant="h6" className="mb-3 font-semibold text-white">
               Connected Wallet
@@ -240,7 +237,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
                 color="primary"
                 variant="contained"
                 onClick={handleConfirm}
-                disabled={!isConfirmationValid || !feeAcknowledged}
+                disabled={!isConfirmationValid || approvedFee === undefined}
               >
                 Sign
               </Button>

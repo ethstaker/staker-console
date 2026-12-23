@@ -317,4 +317,28 @@ describe("BatchRunner", () => {
     expect(deps.waitForStatus).toHaveBeenCalledTimes(1);
     expect(deps.send).toHaveBeenCalledTimes(1);
   });
+
+  it("marks a bundle as submitted once sent, unless it reverts", async () => {
+    let settle: (outcome: CallsOutcome) => void = () => {};
+    const { runner, snapshot } = setup({
+      waitForStatus: vi.fn(
+        () =>
+          new Promise<CallsOutcome>((resolve) => {
+            settle = resolve;
+          }),
+      ),
+    });
+
+    runner.start(makeRequests(1), 10n);
+    await vi.waitFor(() =>
+      expect(states(snapshot())).toEqual([TransactionState.confirming]),
+    );
+    expect(snapshot().bundles[0].isSubmitted).toBe(true);
+
+    settle({ status: "failure" });
+    await vi.waitFor(() =>
+      expect(states(snapshot())).toEqual([TransactionState.error]),
+    );
+    expect(snapshot().bundles[0].isSubmitted).toBe(false);
+  });
 });

@@ -22,6 +22,7 @@ const Upgrade: React.FC = () => {
   const { data: validatorData } = useValidators();
   const [selectedPubkeys, setSelectedPubkeys] = useState<string[]>([]);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [maxFee, setMaxFee] = useState(0n);
   const [showProgressModal, setShowProgressModal] = useState(false);
   const [preferSync, setPreferSync] = useState(false);
   const [showInfoModal, setShowInfoModal] = useState(false);
@@ -44,7 +45,8 @@ const Upgrade: React.FC = () => {
     setShowConfirmModal(true);
   };
 
-  const handleConfirmUpgrade = () => {
+  const handleConfirmUpgrade = (fee: bigint) => {
+    setMaxFee(fee);
     setShowConfirmModal(false);
     setCommittedTransactions(consolidateEntries);
     setShowProgressModal(true);
@@ -54,7 +56,14 @@ const Upgrade: React.FC = () => {
     setShowConfirmModal(false);
   };
 
-  const handleCloseProgressModal = () => {
+  const handleSubmitted = (submittedPubkeys: string[]) => {
+    setSelectedPubkeys((prev) =>
+      prev.filter((pubkey) => !submittedPubkeys.includes(pubkey)),
+    );
+  };
+
+  const handleCloseProgressModal = (submittedPubkeys: string[] = []) => {
+    handleSubmitted(submittedPubkeys);
     setShowProgressModal(false);
     setPreferSync(false);
   };
@@ -73,6 +82,9 @@ const Upgrade: React.FC = () => {
       targetValidator: s,
     }));
   }, [selectedValidatorObjects]);
+
+  const isBatch =
+    allowSendMany && !preferSync && selectedValidatorObjects.length > 1;
 
   const isOffline = useMemo(() => {
     return currentConnection?.connector?.id === "offline";
@@ -129,15 +141,19 @@ const Upgrade: React.FC = () => {
         onConfirm={handleConfirmUpgrade}
       />
 
-      {allowSendMany && !preferSync && selectedValidatorObjects.length > 1 ? (
+      {isBatch ? (
         <UpgradeBatchProgressModal
           open={showProgressModal}
           onClose={handleCloseProgressModal}
+          onSubmitted={handleSubmitted}
           onUseSync={() => setPreferSync(true)}
           validators={selectedValidatorObjects}
         />
       ) : isOffline ? (
         <OfflineMultiModal
+          maxFee={maxFee}
+          onFeeAccepted={setMaxFee}
+          onSubmitted={handleSubmitted}
           open={showProgressModal}
           onClose={handleCloseProgressModal}
           title="Offline Upgrade"
@@ -146,6 +162,8 @@ const Upgrade: React.FC = () => {
         />
       ) : (
         <UpgradeProgressModal
+          maxFee={maxFee}
+          onFeeAccepted={setMaxFee}
           open={showProgressModal}
           onClose={handleCloseProgressModal}
           consolidateEntries={consolidateEntries}

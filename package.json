@@ -79,10 +79,12 @@
   },
   "keywords": [],
   "//": [
+    "overrides.es-toolkit: es-toolkit <1.53.1 has a high-severity code injection (GHSA-mc5p-3gj7-h877). @walletconnect/core and @walletconnect/universal-provider pin 1.44.0. Remove once both depend on es-toolkit >=1.53.1 and npm audit --audit-level=high stays clean without the override.",
     "overrides.ws: keeps a single ws 8 copy at >=8.23.0 (GHSA-37g9-w4hg-h9qr, GHSA-96hv-2xvq-fx4p) instead of letting @walletconnect/jsonrpc-ws-connection pull its own ws ^7.5.1. Remove once jsonrpc-ws-connection depends on ws 8 and npm audit --audit-level=high stays clean without the override.",
     "overrides.zod: zod <4.6.6 has a high-severity DoS (GHSA-mrhx-c7xc-m3w5) with no zod 3 fix. @reown/appkit-wallet pins zod 3.22.4, and @x402/* before 2.29 depend on zod 3, so this forces zod 4 onto packages built for zod 3. Remove once @reown/appkit-wallet depends on zod >=4.6.6, every @x402/* in the tree is >=2.29, and npm audit --audit-level=high stays clean without the override."
   ],
   "overrides": {
+    "es-toolkit": "^1.53.1",
     "ws": "^8.23.0",
     "zod": "^4.6.7"
   },

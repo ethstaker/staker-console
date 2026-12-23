@@ -124,7 +124,9 @@ export const useBatchRequest = (type: QueueType, isOpen: boolean) => {
   };
 
   const matchesRequests = (requests: BatchRequest[]) => {
-    const existing = snapshot.bundles.flatMap((bundle) => bundle.requests);
+    const existing = snapshot.bundles
+      .filter((bundle) => !bundle.isSubmitted)
+      .flatMap((bundle) => bundle.requests);
 
     if (existing.length === 0 || existing.length !== requests.length) {
       return false;

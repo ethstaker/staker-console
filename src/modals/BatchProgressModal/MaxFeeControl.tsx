@@ -41,7 +41,7 @@ export const MaxFeeControl = ({
     return (
       <Box className="mb-4 flex items-center gap-2">
         <Typography className="text-sm text-secondaryText">
-          Max fee per request:{" "}
+          Max queue fee per request:{" "}
           <span className="font-mono text-white">{formatFee(maxFee)}</span>
         </Typography>
         <Link
@@ -58,7 +58,7 @@ export const MaxFeeControl = ({
   return (
     <Box className="mb-4 flex flex-col gap-2 rounded border border-divider bg-[#171717] p-4">
       <Typography className="text-sm font-semibold text-white">
-        Maximum fee per request
+        Maximum queue fee per request
       </Typography>
       <Box className="flex flex-wrap items-center gap-3">
         <FeeInput
@@ -87,7 +87,7 @@ export const MaxFeeControl = ({
       <Typography className="text-xs text-secondaryText">
         {parsed === null
           ? FEE_INPUT_ERROR
-          : "Applies from the next fee check. A paused transaction is checked again as soon as you save."}
+          : "Applies from the next queue fee check. A paused transaction is checked again as soon as you save."}
       </Typography>
     </Box>
   );

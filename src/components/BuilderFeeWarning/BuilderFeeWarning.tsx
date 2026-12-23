@@ -24,7 +24,7 @@ export const BuilderFeeWarning = ({
   <>
     <Box className="mt-3 flex justify-between">
       <Typography className="text-secondaryText">
-        {toTitleCase(label)} Fee
+        {toTitleCase(label)} Queue Fee
       </Typography>
       <Typography className="text-white">
         {fee === undefined ? "Loading..." : formatFee(fee)}
@@ -44,7 +44,7 @@ export const BuilderFeeWarning = ({
             }
             label={
               <Typography className="text-sm text-white">
-                I understand the fee is unusually high and wish to proceed
+                I understand the queue fee is unusually high and wish to proceed
                 anyway.
               </Typography>
             }

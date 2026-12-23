@@ -9,6 +9,7 @@ import { generateWithdrawalCalldata } from "@/utils/withdraw";
 interface ExitBatchProgressModalProps {
   open: boolean;
   onClose: () => void;
+  onSubmitted: (pubkeys: string[]) => void;
   onUseSync: () => void;
   validators: Validator[];
 }
@@ -16,6 +17,7 @@ interface ExitBatchProgressModalProps {
 export const ExitBatchProgressModal: React.FC<ExitBatchProgressModalProps> = ({
   open,
   onClose,
+  onSubmitted,
   onUseSync,
   validators,
 }) => {
@@ -38,6 +40,7 @@ export const ExitBatchProgressModal: React.FC<ExitBatchProgressModalProps> = ({
         refetchValidators();
         navigate("/dashboard");
       }}
+      onSubmitted={onSubmitted}
       onUseSync={onUseSync}
       open={open}
       queueType="withdrawal"

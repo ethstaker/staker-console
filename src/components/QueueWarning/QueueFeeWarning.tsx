@@ -30,9 +30,9 @@ export const QueueFeeWarning = ({
 
   if (level === "excessive") {
     return (
-      <WarningAlert title={`Unusually high ${type} fee`} type="error">
+      <WarningAlert title={`Unusually high ${type} queue fee`} type="error">
         <Typography className="mb-3 text-sm text-white">
-          The current {type} fee is {formatFee(fee)}
+          The current {type} queue fee is {formatFee(fee)}
           {total}, well above the normal range. This is caused by an unusually
           long queue and we recommend waiting until the queue processes before
           continuing.
@@ -43,10 +43,10 @@ export const QueueFeeWarning = ({
   }
 
   return (
-    <WarningAlert title={`High ${type} fee`} type="warning">
+    <WarningAlert title={`High ${type} queue fee`} type="warning">
       <Typography className="text-sm text-white">
         The {type} queue is longer than normal due to an unusually high volume
-        of requests. The current fee is {formatFee(fee)}
+        of requests. The current queue fee is {formatFee(fee)}
         {total}. We recommend waiting until the queue processes.
       </Typography>
       {children}

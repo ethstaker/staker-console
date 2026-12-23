@@ -13,13 +13,14 @@ import {
   resetUnsignedTx,
   UnsignedTxRequest,
 } from "@/utils/offline";
+import { QueueFeeError } from "@/utils/queue";
 import {
   generateWithdrawalCalldata,
   getContractAddress,
   getWithdrawalQueue,
 } from "@/utils/withdraw";
 
-export const useWithdraw = () => {
+export const useWithdraw = (maxFee: bigint) => {
   const chainId = useChainId();
   const [currentConnection] = useConnections();
   const [offlineData, setOfflineData] = useState<
@@ -52,7 +53,11 @@ export const useWithdraw = () => {
   const isConfirmed = isReceiptReceived && receipt.status === "success";
   const isReverted = isReceiptReceived && receipt.status === "reverted";
 
-  const sendWithdraw = async (pubkey: `0x${string}`, amount: string) => {
+  const sendWithdraw = async (
+    pubkey: `0x${string}`,
+    amount: string,
+    approvedFee?: bigint,
+  ) => {
     setOfflineData(undefined);
     setOfflineError(undefined);
     setTxHash(undefined);
@@ -66,6 +71,13 @@ export const useWithdraw = () => {
       );
       console.error(error);
       setQueueError(error);
+      return;
+    }
+
+    const feeLimit = approvedFee ?? maxFee;
+
+    if (queue.fee > feeLimit) {
+      setQueueError(new QueueFeeError("withdrawal", queue.fee, feeLimit));
       return;
     }
 

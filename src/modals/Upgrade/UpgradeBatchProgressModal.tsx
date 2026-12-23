@@ -8,13 +8,14 @@ import { generateConsolidateCalldata } from "@/utils/consolidate";
 interface UpgradeBatchProgressModalProps {
   open: boolean;
   onClose: () => void;
+  onSubmitted: (pubkeys: string[]) => void;
   onUseSync: () => void;
   validators: Validator[];
 }
 
 export const UpgradeBatchProgressModal: React.FC<
   UpgradeBatchProgressModalProps
-> = ({ open, onClose, onUseSync, validators }) => {
+> = ({ open, onClose, onSubmitted, onUseSync, validators }) => {
   const navigate = useNavigate();
 
   return (
@@ -32,6 +33,7 @@ export const UpgradeBatchProgressModal: React.FC<
       onFinish={() => {
         navigate("/dashboard");
       }}
+      onSubmitted={onSubmitted}
       onUseSync={onUseSync}
       open={open}
       queueType="consolidation"

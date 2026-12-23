@@ -15,16 +15,18 @@ import {
 } from "@/types";
 
 interface ConsolidateProgressModalProps {
+  maxFee: bigint;
   open: boolean;
-  onClose: () => void;
+  onClose: (submittedPubkeys: string[]) => void;
+  onFeeAccepted: (fee: bigint) => void;
   consolidateEntries: ConsolidateEntry[];
 }
 
 export const ConsolidateProgressModal: React.FC<
   ConsolidateProgressModalProps
-> = ({ open, onClose, consolidateEntries }) => {
+> = ({ maxFee, open, onClose, onFeeAccepted, consolidateEntries }) => {
   const { contractAddress, sendConsolidate, reset, ...consolidateProps } =
-    useConsolidate();
+    useConsolidate(maxFee);
 
   const navigate = useNavigate();
 
@@ -33,10 +35,10 @@ export const ConsolidateProgressModal: React.FC<
   );
 
   const processTransaction = useMemo(
-    () => (transaction: ConsolidateTransaction) => {
+    () => (transaction: ConsolidateTransaction, approvedFee?: bigint) => {
       const sourceValidator = transaction.sourceValidator.pubkey;
       const targetValidator = transaction.targetValidator.pubkey;
-      sendConsolidate(sourceValidator, targetValidator);
+      sendConsolidate(sourceValidator, targetValidator, approvedFee);
     },
     [sendConsolidate],
   );
@@ -46,6 +48,7 @@ export const ConsolidateProgressModal: React.FC<
     completedCount,
     handleRetry,
     handleSkip,
+    submittedPubkeys,
     transactions,
     setTransactions,
   } = useTransactions<ConsolidateTransaction>({
@@ -72,11 +75,12 @@ export const ConsolidateProgressModal: React.FC<
   }, [open]);
 
   const handleRowClick = (index: number, state: TransactionState) => {
-    // Only allow clicking on completed, error, or skip states
+    // Only allow clicking on completed, error, review, or skip states
     if (
       [
         TransactionState.success,
         TransactionState.error,
+        TransactionState.review,
         TransactionState.skip,
       ].includes(state)
     ) {
@@ -88,7 +92,7 @@ export const ConsolidateProgressModal: React.FC<
     if (allCompleted) {
       navigate("/dashboard");
     } else {
-      onClose();
+      onClose(submittedPubkeys);
     }
   };
 
@@ -163,6 +167,7 @@ export const ConsolidateProgressModal: React.FC<
                     cursor:
                       tx.state === TransactionState.success ||
                       tx.state === TransactionState.error ||
+                      tx.state === TransactionState.review ||
                       tx.state === TransactionState.skip
                         ? "pointer"
                         : "default",
@@ -170,6 +175,7 @@ export const ConsolidateProgressModal: React.FC<
                       backgroundColor:
                         tx.state === TransactionState.success ||
                         tx.state === TransactionState.error ||
+                        tx.state === TransactionState.review ||
                         tx.state === TransactionState.skip
                           ? "rgba(255, 255, 255, 0.05)"
                           : "rgba(255, 255, 255, 0.02)",
@@ -209,6 +215,7 @@ export const ConsolidateProgressModal: React.FC<
                     isLast={index < transactions.length - 1}
                     handleRetry={handleRetry}
                     handleSkip={handleSkip}
+                    onFeeAccepted={onFeeAccepted}
                     transaction={tx}
                   />
                 </Collapse>

@@ -14,8 +14,9 @@ import {
   resetUnsignedTx,
   UnsignedTxRequest,
 } from "@/utils/offline";
+import { QueueFeeError } from "@/utils/queue";
 
-export const useConsolidate = () => {
+export const useConsolidate = (maxFee: bigint) => {
   const chainId = useChainId();
   const [currentConnection] = useConnections();
   const [offlineData, setOfflineData] = useState<
@@ -46,6 +47,7 @@ export const useConsolidate = () => {
   const sendConsolidate = async (
     source: `0x${string}`,
     target: `0x${string}`,
+    approvedFee?: bigint,
   ) => {
     setOfflineData(undefined);
     setOfflineError(undefined);
@@ -59,6 +61,13 @@ export const useConsolidate = () => {
       );
       console.error(error);
       setQueueError(error);
+      return;
+    }
+
+    const feeLimit = approvedFee ?? maxFee;
+
+    if (queue.fee > feeLimit) {
+      setQueueError(new QueueFeeError("consolidation", queue.fee, feeLimit));
       return;
     }
 

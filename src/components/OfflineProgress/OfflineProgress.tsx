@@ -2,32 +2,48 @@ import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
 
 import { CopyToClipboard } from "@/components/CopyToClipboard";
+import { FeeReview, OutdatedFeeReview } from "@/components/FeeReview";
 import { Input } from "@/components/Input";
 import { useOfflineTransaction } from "@/hooks/useOfflineTransaction";
 import {
   ProgressModalConfirming,
   ProgressModalSuccess,
 } from "@/modals/ProgressModal";
-import { FinalReceiptError, OfflineTransactionDetails } from "@/types";
+import {
+  FinalReceiptError,
+  OfflineTransactionDetails,
+  QueueType,
+} from "@/types";
+import { getRequiredFee, QueueFeeError } from "@/utils/queue";
+import { getQueueByType } from "@/utils/queueType";
 
 interface OfflineProgressProps {
   offlineData?: OfflineTransactionDetails;
   offlineError?: Error;
   onConfirmation: () => void;
-  onRetry?: () => void;
+  onFeeAccepted?: (fee: bigint) => void;
+  onRetry?: (approvedFee?: bigint) => void;
+  onSubmitted?: () => void;
   queueError?: Error;
+  queueType?: QueueType;
 }
 
 export const OfflineProgress = ({
   offlineData,
   offlineError,
   onConfirmation,
+  onFeeAccepted,
   onRetry,
+  onSubmitted,
   queueError,
+  queueType,
 }: OfflineProgressProps) => {
   const [signedTx, setSignedTx] = useState<`0x${string}` | undefined>();
-  const [submitting, setSubmitting] = useState(false);
   const [txError, setTxError] = useState<Error | undefined>();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [outdatedFee, setOutdatedFee] = useState<
+    { newFee: bigint; signedFee: bigint } | undefined
+  >();
 
   const {
     checkStatus,
@@ -47,24 +63,49 @@ export const OfflineProgress = ({
   useEffect(() => {
     if (!offlineData) {
       reset();
+      setOutdatedFee(undefined);
     }
     // eslint-disable-next-line @eslint-react/exhaustive-deps -- reset is re-created every render, so listing it would reset the transaction state on every render while offlineData is unset
   }, [offlineData]);
 
-  const submitOfflineTransaction = async () => {
-    if (submitting || !signedTx || !offlineData) {
+  const findOutdatedFee = async () => {
+    const { chainId, value } = offlineData?.transaction ?? {};
+    if (!queueType || !chainId || value === undefined) {
       return;
     }
 
-    setSubmitting(true);
+    const signedFee = BigInt(value);
+    const queue = await getQueueByType(queueType, chainId).catch(
+      () => undefined,
+    );
+
+    return queue && getRequiredFee(queue.length) > signedFee
+      ? { newFee: queue.fee, signedFee }
+      : undefined;
+  };
+
+  const submitOfflineTransaction = async (skipFeeCheck = false) => {
+    if (!signedTx || !offlineData || isSubmitting) {
+      return;
+    }
+
     setTxError(undefined);
+    setOutdatedFee(undefined);
+    setIsSubmitting(true);
 
     try {
+      const outdated = skipFeeCheck ? undefined : await findOutdatedFee();
+      if (outdated) {
+        setOutdatedFee(outdated);
+        return;
+      }
+
       await submitTransaction(signedTx, offlineData);
+      onSubmitted?.();
     } catch (e) {
       setTxError(e as Error);
     } finally {
-      setSubmitting(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -162,15 +203,28 @@ export const OfflineProgress = ({
                   </Box>
                 )}
               </Box>
-              <Box>
-                <Button
-                  disabled={!signedTx || submitting}
-                  variant="contained"
-                  onClick={submitOfflineTransaction}
-                >
-                  Submit Transaction
-                </Button>
-              </Box>
+              {outdatedFee && queueType ? (
+                <OutdatedFeeReview
+                  {...outdatedFee}
+                  onRecreate={() => {
+                    setSignedTx(undefined);
+                    onFeeAccepted?.(outdatedFee.newFee);
+                    onRetry?.(outdatedFee.newFee);
+                  }}
+                  onSubmitAnyway={() => void submitOfflineTransaction(true)}
+                  queueType={queueType}
+                />
+              ) : (
+                <Box>
+                  <Button
+                    disabled={!signedTx || isSubmitting}
+                    variant="contained"
+                    onClick={() => void submitOfflineTransaction()}
+                  >
+                    Submit Transaction
+                  </Button>
+                </Box>
+              )}
             </>
           )}
         </Box>
@@ -197,6 +251,15 @@ export const OfflineProgress = ({
             {offlineError.message}
           </Typography>
         </Box>
+      ) : queueError instanceof QueueFeeError && onRetry && onFeeAccepted ? (
+        <FeeReview
+          error={queueError}
+          onAccept={(fee) => {
+            onFeeAccepted(fee);
+            onRetry(fee);
+          }}
+          onCheckAgain={() => onRetry()}
+        />
       ) : queueError ? (
         <Box className="mb-4 flex flex-col gap-4 border border-error/30 bg-error/30 p-3">
           <Box className="flex items-center justify-between">

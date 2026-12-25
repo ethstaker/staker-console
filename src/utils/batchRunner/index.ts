@@ -14,6 +14,7 @@ export interface BatchBundleView extends BatchBundle {
   txChainId?: number;
   canCheckStatus: boolean;
   error: Error | null;
+  isSubmitted: boolean;
   rejectedRequests: RejectedRequest[];
 }
 
@@ -55,6 +56,7 @@ type Decision =
 const toView = (bundle: BatchBundle): BatchBundleView => ({
   canCheckStatus: false,
   error: null,
+  isSubmitted: false,
   rejectedRequests: [],
   ...bundle,
 });
@@ -304,7 +306,7 @@ export class BatchRunner {
         return;
       }
 
-      this.update(index, { txChainId: deps.chainId });
+      this.update(index, { isSubmitted: true, txChainId: deps.chainId });
       const outcome = await this.confirm(index, id, generation, deps);
 
       if (!outcome || !this.isCurrent(generation)) {
@@ -312,6 +314,7 @@ export class BatchRunner {
       }
 
       if (outcome.status === "failure") {
+        this.update(index, { isSubmitted: false });
         const decision = await this.fail(
           index,
           new Error("Transaction reverted on-chain"),
@@ -360,7 +363,7 @@ export class BatchRunner {
       }
 
       if (result?.error instanceof FinalReceiptError) {
-        this.update(index, { txHash: result.error.hash });
+        this.update(index, { isSubmitted: false, txHash: result.error.hash });
         const decision = await this.fail(index, result.error);
         this.finish(index, decision);
         return undefined;

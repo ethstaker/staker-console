@@ -26,7 +26,7 @@ interface UpgradeConfirmModalProps {
   open: boolean;
   onClose: () => void;
   validators: Validator[];
-  onConfirm: () => void;
+  onConfirm: (fee: bigint) => void;
 }
 
 export const UpgradeConfirmModal: React.FC<UpgradeConfirmModalProps> = ({
@@ -36,7 +36,7 @@ export const UpgradeConfirmModal: React.FC<UpgradeConfirmModalProps> = ({
   onConfirm,
 }) => {
   const [acknowledged, setAcknowledged] = useState(false);
-  const [feeAcknowledged, setFeeAcknowledged] = useState(true);
+  const [approvedFee, setApprovedFee] = useState<bigint>();
 
   useEffect(() => {
     if (!open) {
@@ -57,8 +57,8 @@ export const UpgradeConfirmModal: React.FC<UpgradeConfirmModalProps> = ({
   };
 
   const handleConfirm = () => {
-    if (acknowledged && feeAcknowledged) {
-      onConfirm();
+    if (acknowledged && approvedFee !== undefined) {
+      onConfirm(approvedFee);
     }
   };
 
@@ -94,10 +94,7 @@ export const UpgradeConfirmModal: React.FC<UpgradeConfirmModalProps> = ({
           </Box>
 
           <Box className="flex flex-col flex-1 px-6">
-            <QueueWarning
-              type="consolidation"
-              onFeeAcknowledgedChange={setFeeAcknowledged}
-            />
+            <QueueWarning type="consolidation" onApprovedFee={setApprovedFee} />
 
             <Typography variant="h6" className="mb-3 font-semibold text-white">
               Validators to Upgrade
@@ -181,7 +178,7 @@ export const UpgradeConfirmModal: React.FC<UpgradeConfirmModalProps> = ({
                 color="primary"
                 variant="contained"
                 onClick={handleConfirm}
-                disabled={!acknowledged || !feeAcknowledged}
+                disabled={!acknowledged || approvedFee === undefined}
               >
                 Sign
               </Button>

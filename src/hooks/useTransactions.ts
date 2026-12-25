@@ -1,11 +1,12 @@
 import { SendTransactionErrorType } from "@wagmi/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Transaction, TransactionState } from "@/types";
+import { FinalReceiptError, Transaction, TransactionState } from "@/types";
+import { QueueFeeError } from "@/utils/queue";
 
 interface useTransactionsParams<T extends Transaction> {
   open: boolean;
-  processTransaction: (tx: T) => void;
+  processTransaction: (tx: T, approvedFee?: bigint) => void;
   isConfirmed: boolean;
   checkStatus?: () => void;
   txChainId?: number;
@@ -85,6 +86,7 @@ export const useTransactions = <T extends Transaction>({
           if (
             tx.state === TransactionState.success ||
             tx.state === TransactionState.error ||
+            tx.state === TransactionState.review ||
             tx.state === TransactionState.skip
           ) {
             return tx;
@@ -92,7 +94,10 @@ export const useTransactions = <T extends Transaction>({
 
           let newState: TransactionState;
 
-          if (sendError || confirmError || queueError) {
+          if (queueError instanceof QueueFeeError) {
+            newState = TransactionState.review;
+            setHasStartedTransaction(false);
+          } else if (sendError || confirmError || queueError) {
             newState = TransactionState.error;
             setHasStartedTransaction(false);
           } else if (isConfirmed) {
@@ -110,6 +115,9 @@ export const useTransactions = <T extends Transaction>({
             state: newState,
             txHash: txHash ?? tx.txHash,
             txChainId: txChainId ?? tx.txChainId,
+            isSubmitted:
+              !(confirmError instanceof FinalReceiptError) &&
+              (tx.isSubmitted || !!txHash),
             signingError:
               sendError ||
               (queueError as unknown as SendTransactionErrorType) ||
@@ -196,11 +204,12 @@ export const useTransactions = <T extends Transaction>({
     ) {
       const currentTx = transactions[processingIndex];
 
-      // Auto-expand if currently being processed (signing, confirming, or error state)
+      // Auto-expand if currently being processed (signing, confirming, review, or error state)
       if (
         currentTx &&
         (currentTx.state === TransactionState.signing ||
           currentTx.state === TransactionState.confirming ||
+          currentTx.state === TransactionState.review ||
           currentTx.state === TransactionState.error)
       ) {
         setExpandedValidator(processingIndex);
@@ -212,6 +221,14 @@ export const useTransactions = <T extends Transaction>({
     () =>
       transactions.filter((tx) => [TransactionState.success].includes(tx.state))
         .length,
+    [transactions],
+  );
+
+  const submittedPubkeys = useMemo(
+    () =>
+      transactions
+        .filter((tx) => tx.isSubmitted)
+        .map((tx) => tx.validator.pubkey),
     [transactions],
   );
 
@@ -228,7 +245,7 @@ export const useTransactions = <T extends Transaction>({
     [finalStateCount, transactions.length],
   );
 
-  const handleRetry = (pubkey: `0x${string}`) => {
+  const handleRetry = (pubkey: `0x${string}`, approvedFee?: bigint) => {
     const index = transactions.findIndex((t) => t.validator.pubkey === pubkey);
     if (index < 0) return;
     if (isProcessing && index !== processingIndex) {
@@ -286,7 +303,7 @@ export const useTransactions = <T extends Transaction>({
     setProcessingIndex(index);
     setIsProcessing(true);
     setHasStartedTransaction(true);
-    processTransaction(transactions[index]);
+    processTransaction(transactions[index], approvedFee);
   };
 
   const handleSkip = (pubkey: `0x${string}`) => {
@@ -311,6 +328,7 @@ export const useTransactions = <T extends Transaction>({
     completedCount,
     handleRetry,
     handleSkip,
+    submittedPubkeys,
     transactions,
     setTransactions,
   };

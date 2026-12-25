@@ -34,6 +34,7 @@ export interface Transaction {
   state: TransactionState;
   txChainId?: number;
   txHash?: `0x${string}`;
+  isSubmitted?: boolean;
   signingError?: SendTransactionErrorType | null;
   confirmationError?: Error | null;
 }

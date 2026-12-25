@@ -28,7 +28,7 @@ interface BatchTransactionDetailProps {
 const STATUS_TEXT: Partial<Record<TransactionState, string>> = {
   [TransactionState.pending]: "Waiting for earlier transactions",
   [TransactionState.verifying]: "Verifying requests on-chain...",
-  [TransactionState.review]: "Paused, the fee is above your maximum",
+  [TransactionState.review]: "Paused, the queue fee is above your maximum",
   [TransactionState.signing]: "Signing transaction...",
   [TransactionState.confirming]: "Awaiting confirmation...",
   [TransactionState.success]: "✓ Transaction confirmed!",
@@ -107,10 +107,10 @@ export const BatchTransactionDetail = ({
         maxFee !== null && (
           <Box className="my-6 flex flex-col gap-3 rounded border border-warning/40 bg-warning/10 p-6">
             <Typography variant="h6" className="text-warning">
-              Fee above your maximum
+              Queue fee above your maximum
             </Typography>
             <Typography className="text-sm leading-[1.6] text-white">
-              The {queueType} fee for this transaction is{" "}
+              The {queueType} queue fee for this transaction is{" "}
               {formatFee(bundle.fee)} per request (
               {formatFee(bundle.fee * BigInt(bundle.requests.length))} in
               total), above your maximum of {formatFee(maxFee)}. The fee usually

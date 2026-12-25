@@ -23,6 +23,7 @@ const PartialWithdraw: React.FC = () => {
   const { data: validatorData } = useValidators();
   const [entries, setEntries] = useState<WithdrawalEntry[]>([]);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [maxFee, setMaxFee] = useState(0n);
   const [showProgressModal, setShowProgressModal] = useState(false);
   const [preferSync, setPreferSync] = useState(false);
   const [showInfoModal, setShowInfoModal] = useState(false);
@@ -53,7 +54,8 @@ const PartialWithdraw: React.FC = () => {
     setShowConfirmModal(true);
   };
 
-  const handleConfirmWithdraw = () => {
+  const handleConfirmWithdraw = (fee: bigint) => {
+    setMaxFee(fee);
     setShowConfirmModal(false);
     setCommittedTransactions(entries);
     setShowProgressModal(true);
@@ -63,7 +65,14 @@ const PartialWithdraw: React.FC = () => {
     setShowConfirmModal(false);
   };
 
-  const handleCloseProgressModal = () => {
+  const handleSubmitted = (submittedPubkeys: string[]) => {
+    setEntries((prev) =>
+      prev.filter((e) => !submittedPubkeys.includes(e.validator.pubkey)),
+    );
+  };
+
+  const handleCloseProgressModal = (submittedPubkeys: string[] = []) => {
+    handleSubmitted(submittedPubkeys);
     setShowProgressModal(false);
     setPreferSync(false);
   };
@@ -71,6 +80,8 @@ const PartialWithdraw: React.FC = () => {
   const formatBalance = (balance: number) => {
     return balance.toFixed(4);
   };
+
+  const isBatch = allowSendMany && !preferSync && entries.length > 1;
 
   const isOffline = useMemo(() => {
     return currentConnection?.connector?.id === "offline";
@@ -137,15 +148,19 @@ const PartialWithdraw: React.FC = () => {
         onConfirm={handleConfirmWithdraw}
       />
 
-      {allowSendMany && !preferSync && entries.length > 1 ? (
+      {isBatch ? (
         <PartialWithdrawBatchProgressModal
           open={showProgressModal}
           onClose={handleCloseProgressModal}
+          onSubmitted={handleSubmitted}
           onUseSync={() => setPreferSync(true)}
           withdrawals={entries}
         />
       ) : isOffline ? (
         <OfflineMultiModal
+          maxFee={maxFee}
+          onFeeAccepted={setMaxFee}
+          onSubmitted={handleSubmitted}
           open={showProgressModal}
           onClose={handleCloseProgressModal}
           title="Offline Partial Withdraw"
@@ -154,6 +169,8 @@ const PartialWithdraw: React.FC = () => {
         />
       ) : (
         <PartialWithdrawProgressModal
+          maxFee={maxFee}
+          onFeeAccepted={setMaxFee}
           open={showProgressModal}
           onClose={handleCloseProgressModal}
           withdrawals={entries}

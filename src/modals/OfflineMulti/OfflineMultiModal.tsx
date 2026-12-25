@@ -18,16 +18,22 @@ import { ConsolidateEntry, WithdrawalEntry } from "@/types";
 import { BaseDialog } from "../BaseDialog";
 
 interface OfflineMultiModalProps<T> {
+  maxFee: bigint;
   open: boolean;
   onClose: () => void;
+  onFeeAccepted: (fee: bigint) => void;
+  onSubmitted: (pubkeys: string[]) => void;
   title: string;
   transactions: T[];
   type: "consolidate" | "withdraw";
 }
 
 export const OfflineMultiModal = <T,>({
+  maxFee,
   open,
   onClose,
+  onFeeAccepted,
+  onSubmitted,
   title,
   transactions,
   type,
@@ -39,32 +45,34 @@ export const OfflineMultiModal = <T,>({
     queueError: queueErrorConsolidate,
     reset: resetConsolidate,
     sendConsolidate,
-  } = useConsolidate();
+  } = useConsolidate(maxFee);
   const {
     offlineData: offlineWithdraw,
     offlineError: offlineErrorWithdraw,
     queueError: queueErrorWithdraw,
     reset: resetWithdraw,
     sendWithdraw,
-  } = useWithdraw();
+  } = useWithdraw(maxFee);
   const { refetch: refetchValidators } = useValidators();
 
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [transactionComplete, setTransactionComplete] =
     useState<boolean>(false);
 
-  const generateTransaction = (transaction: T) => {
+  const generateTransaction = (transaction: T, approvedFee?: bigint) => {
     if (type === "consolidate") {
       const consolidateTransaction = transaction as ConsolidateEntry;
       sendConsolidate(
         consolidateTransaction.sourceValidator.pubkey,
         consolidateTransaction.targetValidator.pubkey,
+        approvedFee,
       );
     } else if (type === "withdraw") {
       const withdrawTransaction = transaction as WithdrawalEntry;
       sendWithdraw(
         withdrawTransaction.validator.pubkey,
         withdrawTransaction.withdrawalAmount,
+        approvedFee,
       );
     }
   };
@@ -104,9 +112,18 @@ export const OfflineMultiModal = <T,>({
     setTransactionComplete(true);
   };
 
-  const onRetry = () => {
+  const handleSubmitted = () => {
+    const transaction = transactions[currentIndex];
+    const pubkey =
+      type === "consolidate"
+        ? (transaction as ConsolidateEntry).sourceValidator.pubkey
+        : (transaction as WithdrawalEntry).validator.pubkey;
+    onSubmitted([pubkey]);
+  };
+
+  const onRetry = (approvedFee?: bigint) => {
     if (transactions[currentIndex]) {
-      generateTransaction(transactions[currentIndex]);
+      generateTransaction(transactions[currentIndex], approvedFee);
     }
   };
 
@@ -160,10 +177,15 @@ export const OfflineMultiModal = <T,>({
               <Box>
                 <OfflineProgress
                   onConfirmation={onConfirmation}
+                  onFeeAccepted={onFeeAccepted}
                   onRetry={onRetry}
+                  onSubmitted={handleSubmitted}
                   offlineData={currentOfflineData}
                   offlineError={currentOfflineError}
                   queueError={currentQueueError}
+                  queueType={
+                    type === "consolidate" ? "consolidation" : "withdrawal"
+                  }
                 />
               </Box>
               <Box className="mt-4 flex justify-center border-t border-t-[#404040] px-6 py-4">

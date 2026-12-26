@@ -41,7 +41,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-error-boundary": "^6.1.7",
-    "react-router-dom": "^7.18.7",
+    "react-router-dom": "^7.18.8",
     "viem": "^2.58.13",
     "wagmi": "^3.7.12"
   },
@@ -50,7 +50,7 @@
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@typescript-eslint/eslint-plugin": "^8.75.0",
     "@typescript-eslint/parser": "^8.75.0",

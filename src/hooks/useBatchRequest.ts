@@ -3,13 +3,12 @@ import {
   getPublicClient,
   sendCalls,
   waitForCallsStatus,
-  waitForTransactionReceipt,
 } from "@wagmi/core";
 import { useEffect, useRef, useState } from "react";
 import { useChainId } from "wagmi";
 
 import { config } from "@/config/appkit";
-import { QueueType, TransactionState } from "@/types";
+import { FinalReceiptError, QueueType, TransactionState } from "@/types";
 import {
   BatchRunner,
   BatchRunnerDeps,
@@ -23,6 +22,7 @@ import {
   simulateRequestBatch,
 } from "@/utils/requestSimulation";
 
+import { checkReceipt } from "./useReceipt";
 import { useSendMany } from "./useSendMany";
 
 export type { BatchBundleView } from "@/utils/batchRunner";
@@ -38,6 +38,7 @@ export const useBatchRequest = (type: QueueType, isOpen: boolean) => {
   const contractAddress = getContractAddressByType(type, chainId);
 
   const buildDeps = (): BatchRunnerDeps => ({
+    chainId,
     getFee: async () => (await getQueueByType(type, chainId))?.fee,
     simulate: (requests, fee) =>
       simulateRequestBatch(requests, {
@@ -60,10 +61,18 @@ export const useBatchRequest = (type: QueueType, isOpen: boolean) => {
     },
     waitForStatus: async (id) => {
       const status = await waitForCallsStatus(config, { id, timeout: 0 });
-      const txHash = status.receipts?.[0]?.transactionHash;
+      let txHash = status.receipts?.[0]?.transactionHash;
 
-      if (status.status === "success" && txHash) {
-        await waitForTransactionReceipt(config, { chainId, hash: txHash });
+      if (status.status === "success") {
+        if (!txHash) {
+          throw new Error("Missing transaction hash. Check wallet status.");
+        }
+        txHash = await checkReceipt(chainId, txHash);
+      } else if (status.status === "failure" && txHash) {
+        throw new FinalReceiptError(
+          "The wallet reported a failed transaction.",
+          txHash,
+        );
       }
 
       return {

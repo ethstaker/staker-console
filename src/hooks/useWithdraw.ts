@@ -1,12 +1,8 @@
 import { useMemo, useState } from "react";
-import {
-  useChainId,
-  useConnections,
-  useSendTransaction,
-  useWaitForTransactionReceipt,
-} from "wagmi";
+import { useChainId, useConnections, useSendTransaction } from "wagmi";
 
-import { OfflineTransactionDetails } from "@/types";
+import { useReceipt } from "@/hooks/useReceipt";
+import { OfflineTransactionDetails, SubmittedTransaction } from "@/types";
 import {
   beginUnsignedTxRequest,
   rejectUnsignedTx,
@@ -27,7 +23,7 @@ export const useWithdraw = (maxFee: bigint) => {
     OfflineTransactionDetails | undefined
   >();
   const [offlineError, setOfflineError] = useState<Error | undefined>();
-  const [txHash, setTxHash] = useState<`0x${string}` | undefined>();
+  const [submission, setSubmission] = useState<SubmittedTransaction>();
   const [queueError, setQueueError] = useState<Error | undefined>();
   const [hasStarted, setHasStarted] = useState(false);
 
@@ -42,16 +38,12 @@ export const useWithdraw = (maxFee: bigint) => {
   } = useSendTransaction();
 
   const {
-    data: receipt,
-    isPending: isPendingConfirmation,
-    isSuccess: isReceiptReceived,
-    error: confirmError,
-  } = useWaitForTransactionReceipt({
-    hash: txHash,
-  });
-
-  const isConfirmed = isReceiptReceived && receipt.status === "success";
-  const isReverted = isReceiptReceived && receipt.status === "reverted";
+    confirmError,
+    checkStatus,
+    receiptHash,
+    isConfirmed,
+    isPendingConfirmation,
+  } = useReceipt(submission);
 
   const sendWithdraw = async (
     pubkey: `0x${string}`,
@@ -60,7 +52,7 @@ export const useWithdraw = (maxFee: bigint) => {
   ) => {
     setOfflineData(undefined);
     setOfflineError(undefined);
-    setTxHash(undefined);
+    setSubmission(undefined);
     setQueueError(undefined);
     setHasStarted(true);
     const queue = await getWithdrawalQueue(chainId);
@@ -95,6 +87,7 @@ export const useWithdraw = (maxFee: bigint) => {
 
     sendTransaction(
       {
+        chainId,
         to: contractAddress,
         value: queue.fee,
         data: generateWithdrawalCalldata(pubkey, amount),
@@ -103,7 +96,7 @@ export const useWithdraw = (maxFee: bigint) => {
         onSuccess: (hash) => {
           // Avoid setting the hash when using the offline connect to prevent polling for transaction confirmation
           if (!isOffline) {
-            setTxHash(hash);
+            setSubmission({ hash, chainId });
           }
         },
         onError: (e) => {
@@ -130,7 +123,7 @@ export const useWithdraw = (maxFee: bigint) => {
   const reset = () => {
     setOfflineData(undefined);
     setOfflineError(undefined);
-    setTxHash(undefined);
+    setSubmission(undefined);
     setQueueError(undefined);
     setHasStarted(false);
     resetSendTransaction();
@@ -142,16 +135,17 @@ export const useWithdraw = (maxFee: bigint) => {
     contractAddress,
     sendError,
     isConfirmed,
-    isReverted,
-    isPendingConfirmation: isPendingConfirmation && !!txHash,
+    isPendingConfirmation: isPendingConfirmation && !!submission,
     isPendingSignature:
-      hasStarted && (isPendingSignature || !txHash) && !queueError,
+      hasStarted && (isPendingSignature || !submission) && !queueError,
     isSendSuccess,
     offlineData,
     offlineError,
     queueError,
     reset,
     sendWithdraw,
-    txHash,
+    txHash: receiptHash,
+    txChainId: submission?.chainId,
+    checkStatus,
   };
 };

@@ -4,12 +4,13 @@ import { createRoot, Root } from "react-dom/client";
 import { WaitForTransactionReceiptTimeoutError } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Transaction, TransactionState } from "@/types";
+import { FinalReceiptError, Transaction, TransactionState } from "@/types";
 
 import { useTransactions } from "./useTransactions";
 import { useWithdraw } from "./useWithdraw";
 
 const mocks = vi.hoisted(() => ({
+  checkStatus: vi.fn(),
   confirms: true,
   confirmError: null as Error | null,
   queue: vi.fn(),
@@ -17,6 +18,19 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/config/appkit", () => ({ config: {} }));
+
+vi.mock("./useReceipt", () => ({
+  useReceipt: (submission?: { hash: `0x${string}`; chainId: number }) => ({
+    isConfirmed: !!submission?.hash && mocks.confirms,
+    isPendingConfirmation: !!submission?.hash && !mocks.confirms,
+    confirmError: submission?.hash ? mocks.confirmError : null,
+    checkStatus:
+      submission?.hash && !(mocks.confirmError instanceof FinalReceiptError)
+        ? mocks.checkStatus
+        : undefined,
+    receiptHash: submission?.hash,
+  }),
+}));
 
 vi.mock("wagmi", () => ({
   useConnections: () => [{ connector: { id: "injected" } }],
@@ -27,12 +41,6 @@ vi.mock("wagmi", () => ({
     error: null,
     isSuccess: false,
     reset: () => {},
-  }),
-  useWaitForTransactionReceipt: ({ hash }: { hash?: string }) => ({
-    data: hash && mocks.confirms ? { status: "success" } : undefined,
-    isPending: !hash || !mocks.confirms,
-    isSuccess: !!hash && mocks.confirms,
-    error: hash ? mocks.confirmError : null,
   }),
 }));
 
@@ -187,16 +195,22 @@ describe("fee review partway through a sequential flow", () => {
     expect(states()[1]).toBe(TransactionState.error);
     expect(flow.submittedPubkeys).toEqual([pubkeys[0], pubkeys[1]]);
 
+    mocks.confirmError = null;
     await act(async () => flow.handleRetry(pubkeys[1]));
     await settle();
 
-    expect(states()[1]).toBe(TransactionState.review);
+    expect(mocks.checkStatus).toHaveBeenCalledOnce();
+    expect(mocks.send).toHaveBeenCalledTimes(2);
+    expect(states()[1]).toBe(TransactionState.confirming);
     expect(flow.submittedPubkeys).toEqual([pubkeys[0], pubkeys[1]]);
   });
 
   it("does not count a reverted transaction as submitted", async () => {
     mocks.confirms = false;
-    mocks.confirmError = new Error("unknown reason");
+    mocks.confirmError = new FinalReceiptError(
+      "Transaction reverted on-chain.",
+      "0x2",
+    );
     await act(async () => flow.handleRetry(pubkeys[1], 11n));
     await settle();
 

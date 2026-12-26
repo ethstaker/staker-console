@@ -1,7 +1,4 @@
-import {
-  WaitForTransactionReceiptErrorType,
-  SendTransactionErrorType,
-} from "@wagmi/core";
+import { SendTransactionErrorType } from "@wagmi/core";
 import { TransactionSerializable } from "viem";
 
 import { Validator } from "./validator";
@@ -17,13 +14,29 @@ export enum TransactionState {
   skip = "skip",
 }
 
+export interface SubmittedTransaction {
+  hash: `0x${string}`;
+  chainId: number;
+}
+
+// A mined failure is final. A transport error can be checked again.
+export class FinalReceiptError extends Error {
+  constructor(
+    message: string,
+    readonly hash: `0x${string}`,
+  ) {
+    super(message);
+  }
+}
+
 export interface Transaction {
   validator: Validator;
   state: TransactionState;
+  txChainId?: number;
   txHash?: `0x${string}`;
   isSubmitted?: boolean;
   signingError?: SendTransactionErrorType | null;
-  confirmationError?: WaitForTransactionReceiptErrorType | null;
+  confirmationError?: Error | null;
 }
 
 export interface OfflineTransactionDetails {

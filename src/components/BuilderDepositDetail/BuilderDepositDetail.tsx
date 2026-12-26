@@ -9,7 +9,8 @@ interface BuilderDepositDetailProps {
   contractAddress: `0x${string}`;
   error?: string;
   isLast: boolean;
-  onRetry: () => void;
+  onRetry?: () => void;
+  txChainId?: number;
   onSkip: () => void;
   pubkey: string;
   state: TransactionState;
@@ -25,6 +26,7 @@ export const BuilderDepositDetail = ({
   onSkip,
   pubkey,
   state,
+  txChainId,
   txHash,
 }: BuilderDepositDetailProps) => (
   <Box
@@ -51,12 +53,12 @@ export const BuilderDepositDetail = ({
           Transaction Hash
         </Typography>
         <Typography className="break-all font-mono text-xs text-white">
-          <ExplorerLink hash={txHash} type="transaction" />
+          <ExplorerLink chainId={txChainId} hash={txHash} type="transaction" />
         </Typography>
       </Box>
     )}
 
-    {state === TransactionState.skip && (
+    {state === TransactionState.skip && !txHash && onRetry && (
       <Box className="mt-4">
         <Button
           color="primary"
@@ -93,17 +95,19 @@ export const BuilderDepositDetail = ({
           >
             Skip
           </Button>
-          <Button
-            color="primary"
-            size="small"
-            variant="outlined"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRetry();
-            }}
-          >
-            Retry
-          </Button>
+          {onRetry && (
+            <Button
+              color="primary"
+              size="small"
+              variant="outlined"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRetry();
+              }}
+            >
+              {txHash ? "Check status" : "Retry"}
+            </Button>
+          )}
         </Box>
       </Box>
     )}

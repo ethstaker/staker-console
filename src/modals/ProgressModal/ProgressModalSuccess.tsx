@@ -3,14 +3,18 @@ import { Box } from "@mui/material";
 import { ExplorerLink } from "@/components/ExplorerLink";
 
 interface ProgressModalSuccessParams {
+  chainId?: number;
   hash: `0x${string}`;
 }
 
-export const ProgressModalSuccess = ({ hash }: ProgressModalSuccessParams) => {
+export const ProgressModalSuccess = ({
+  chainId,
+  hash,
+}: ProgressModalSuccessParams) => {
   return (
     <Box>
       Your transaction was successful:{" "}
-      <ExplorerLink hash={hash} shorten type="transaction" />
+      <ExplorerLink chainId={chainId} hash={hash} shorten type="transaction" />
     </Box>
   );
 };

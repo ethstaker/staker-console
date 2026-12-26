@@ -42,7 +42,7 @@
     "react-dom": "^19.3.1",
     "react-error-boundary": "^6.1.7",
     "react-router-dom": "^7.18.7",
-    "viem": "^2.58.13",
+    "viem": "^2.58.14",
     "wagmi": "^3.7.12"
   },
   "devDependencies": {

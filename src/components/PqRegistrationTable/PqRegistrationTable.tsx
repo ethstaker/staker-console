@@ -49,12 +49,11 @@ interface PqRegistrationTableParams {
   ownValidators: Validator[];
   drafts: Record<string, PqEntryDraft>;
   onToggle: (pubkey: string, selected: boolean) => void;
-  onToggleAll: (selected: boolean) => void;
+  onToggleAll: (pubkeys: string[], selected: boolean) => void;
   onChange: (pubkey: string, update: Partial<PqEntryDraft>) => void;
 }
 
 const optionLabels: Record<PqOption, string> = {
-  none: "None",
   sweep: "Sweep threshold",
   consolidate: "Consolidate into",
 };
@@ -123,20 +122,24 @@ export const PqRegistrationTable = ({
     return `Validator ${row.index} is the consolidation target of validator${sources.length > 1 ? "s" : ""} ${indexes}, so it can't consolidate into another validator`;
   };
 
-  const selectableRows = isValidatorRole
-    ? rows.filter((row) => !validateEffectiveBalance(row.effectiveBalance))
-    : rows;
+  const visibleSelectableRows = isValidatorRole
+    ? filteredRows.filter(
+        (row) => !validateEffectiveBalance(row.effectiveBalance),
+      )
+    : filteredRows;
   const allSelected =
-    selectableRows.length > 0 &&
-    selectableRows.every((row) => !!drafts[row.pubkey]);
-  const someSelected = selectableRows.some((row) => !!drafts[row.pubkey]);
+    visibleSelectableRows.length > 0 &&
+    visibleSelectableRows.every((row) => !!drafts[row.pubkey]);
+  const someSelected = visibleSelectableRows.some(
+    (row) => !!drafts[row.pubkey],
+  );
 
   const renderOptionInput = (row: PqRegistrationRow, draft: PqEntryDraft) => {
     if (draft.option === "sweep") {
       const error = validateSweepThreshold(draft.sweepThreshold);
       const warning = getSweepThresholdWarning(
         draft.sweepThreshold,
-        row.balance,
+        row.effectiveBalance,
       );
 
       return (
@@ -148,8 +151,8 @@ export const PqRegistrationTable = ({
           onChange={(e) =>
             onChange(row.pubkey, { sweepThreshold: e.target.value })
           }
-          error={!!error && draft.sweepThreshold !== ""}
-          helperText={(draft.sweepThreshold !== "" && error) || warning}
+          error={!!error}
+          helperText={error ?? warning}
           slotProps={{
             htmlInput: { inputMode: "numeric" },
             formHelperText: {
@@ -168,7 +171,6 @@ export const PqRegistrationTable = ({
           ownValidators={ownValidators}
           consolidatingPubkeys={consolidatingPubkeys}
           registeringPubkeys={registeringPubkeys}
-          sourcesByTarget={sourcesByTarget}
           onChange={(pubkey) =>
             onChange(row.pubkey, { consolidationTarget: pubkey })
           }
@@ -200,8 +202,13 @@ export const PqRegistrationTable = ({
                 <Checkbox
                   checked={allSelected}
                   indeterminate={someSelected && !allSelected}
-                  onChange={(e) => onToggleAll(e.target.checked)}
-                  disabled={selectableRows.length === 0}
+                  onChange={(e) =>
+                    onToggleAll(
+                      visibleSelectableRows.map((row) => row.pubkey),
+                      e.target.checked,
+                    )
+                  }
+                  disabled={visibleSelectableRows.length === 0}
                 />
               </CustomTableHeaderCell>
               <CustomTableHeaderCell>Index</CustomTableHeaderCell>
@@ -281,7 +288,7 @@ export const PqRegistrationTable = ({
                           size="small"
                           fullWidth
                           disabled={!isSelected}
-                          value={draft?.option ?? "none"}
+                          value={draft?.option ?? ""}
                           onChange={(e) =>
                             onChange(row.pubkey, {
                               option: e.target.value as PqOption,

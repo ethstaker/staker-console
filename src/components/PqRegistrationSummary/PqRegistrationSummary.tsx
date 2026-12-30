@@ -110,10 +110,11 @@ export const PqRegistrationSummary = ({
           <Typography className="mb-4 text-secondaryText">
             {exitedCount} consolidating{" "}
             {exitedCount === 1 ? "validator has its" : "validators have their"}{" "}
-            effective balance moved into the target and{" "}
-            {exitedCount === 1 ? "is" : "are"} then exited. Each target keeps up
-            to its sweep threshold, and the rest is swept to its withdrawal
-            address.
+            balance moved into the target, up to the target&apos;s sweep
+            threshold, and {exitedCount === 1 ? "is" : "are"} then exited. Any
+            balance that does not fit stays on the consolidating validator and
+            is swept to that validator&apos;s withdrawal address. Amounts are
+            estimates based on current effective balances.
           </Typography>
 
           <TableContainer>
@@ -175,7 +176,7 @@ export const PqRegistrationSummary = ({
                       </CustomTableCell>
                       <CustomTableCell>
                         {sweepThreshold !== undefined
-                          ? `${formatEth(sweepThreshold)}${outcome.isDefaultThreshold ? " (default)" : ""}`
+                          ? `${formatEth(sweepThreshold)}${outcome.isRaisedThreshold ? " (raised)" : outcome.isDefaultThreshold ? " (default)" : ""}`
                           : "Unknown"}
                       </CustomTableCell>
                       <CustomTableCell>

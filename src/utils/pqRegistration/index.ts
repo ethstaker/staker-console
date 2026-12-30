@@ -3,7 +3,7 @@ import { isValidPubkey } from "@/utils/hex";
 
 export type PqRole = "validator" | "builder";
 
-export type PqOption = "none" | "sweep" | "consolidate";
+export type PqOption = "sweep" | "consolidate";
 
 export type PqEntryDraft = {
   pubkey: string;
@@ -28,7 +28,6 @@ export type PqMetadata = {
 export const PQ_MIN_SWEEP_THRESHOLD_ETH = 32;
 export const PQ_MAX_SWEEP_THRESHOLD_ETH = 8192;
 export const PQ_MAX_EFFECTIVE_BALANCE_ETH = 8192;
-export const PQ_MAX_CONSOLIDATIONS_PER_TARGET = 255;
 export const PQ_MIN_VALIDATOR_EFFECTIVE_BALANCE_ETH = 17;
 export const PQ_MAX_VALIDATOR_EFFECTIVE_BALANCE_ETH = 2048;
 export const PQ_DEFAULT_EXECUTION_SWEEP_THRESHOLD_ETH = 32;
@@ -56,15 +55,21 @@ export type PqConsolidationOutcome = {
   combinedBalance?: number;
   sweepThreshold?: number;
   isDefaultThreshold: boolean;
+  isRaisedThreshold: boolean;
   keptBalance?: number;
   sweptBalance?: number;
   exceedsMaxEffectiveBalance: boolean;
 };
 
-export const createDraft = (pubkey: string): PqEntryDraft => ({
+export const createDraft = (
+  pubkey: string,
+  credentials?: Credentials,
+): PqEntryDraft => ({
   pubkey,
-  option: "none",
-  sweepThreshold: "",
+  option: "sweep",
+  sweepThreshold: credentials
+    ? String(getDefaultSweepThreshold(credentials))
+    : "",
   consolidationTarget: "",
 });
 
@@ -88,14 +93,15 @@ export const validateSweepThreshold = (value: string): string | undefined => {
 
 export const getSweepThresholdWarning = (
   value: string,
-  currentBalance?: number,
+  effectiveBalance?: number,
 ): string | undefined => {
   if (validateSweepThreshold(value)) {
     return undefined;
   }
   const amount = Number(value.trim());
-  if (currentBalance !== undefined && amount < currentBalance) {
-    return "Below the validator's current balance";
+  if (effectiveBalance !== undefined && amount < effectiveBalance) {
+    const formatted = `${effectiveBalance.toLocaleString("en-US")} ETH`;
+    return `This validator has an effective balance of ${formatted}, and the threshold cannot be lower than that at the Izar fork. If the balance does not change, ${formatted} will be used instead of ${amount.toLocaleString("en-US")} ETH.`;
   }
   return undefined;
 };
@@ -126,6 +132,41 @@ export const PQ_INELIGIBLE_STATUSES = [
   ValidatorStatus.withdrawal_done,
 ];
 
+const PQ_NOT_YET_ACTIVE_STATUSES = [
+  ValidatorStatus.pending_initialized,
+  ValidatorStatus.pending_queued,
+  ValidatorStatus.unknown,
+];
+
+export const isNotYetActive = (validator: Validator): boolean =>
+  PQ_NOT_YET_ACTIVE_STATUSES.includes(validator.status);
+
+export const getConsolidationTargetWarnings = (
+  target: Validator,
+  {
+    isExternal,
+    isRegistering,
+  }: {
+    isExternal: boolean;
+    isRegistering: boolean;
+  },
+): string[] => {
+  const warnings: string[] = [];
+  if (isExternal) {
+    warnings.push(
+      `Validator ${target.index} is not associated with the connected wallet. It must be registered by its owner before you submit this consolidation, or it will be ignored and your validator will be exited at the Izar fork.`,
+    );
+  } else if (!isRegistering) {
+    warnings.push(`Validator ${target.index} is not registering in this file.`);
+  }
+  if (isNotYetActive(target)) {
+    warnings.push(
+      `Validator ${target.index} is not active yet. Wait until it is active before submitting this consolidation, or it will be ignored.`,
+    );
+  }
+  return warnings;
+};
+
 export const getConsolidationTargetIssue = (
   sourcePubkey: string,
   target: Validator,
@@ -133,8 +174,8 @@ export const getConsolidationTargetIssue = (
   if (target.pubkey.toLowerCase() === sourcePubkey.toLowerCase()) {
     return "Cannot consolidate into itself";
   }
-  if (target.credentials !== Credentials.compounding) {
-    return "Target must have 0x02 credentials";
+  if (target.credentials === Credentials.bls) {
+    return "Target must have 0x01 or 0x02 credentials";
   }
   if (PQ_INELIGIBLE_STATUSES.includes(target.status)) {
     return "Target is exiting or exited";
@@ -200,7 +241,7 @@ export const getConsolidationOutcomes = (
       );
       const isTargetRegistering =
         !!targetDraft && targetDraft.option !== "consolidate";
-      const hasCustomThreshold =
+      const hasValidThreshold =
         targetDraft?.option === "sweep" &&
         !validateSweepThreshold(targetDraft.sweepThreshold);
 
@@ -217,16 +258,21 @@ export const getConsolidationOutcomes = (
           sourceCount: sources.length,
           movedBalance,
           combinedBalance,
-          isDefaultThreshold: !hasCustomThreshold,
+          isDefaultThreshold: false,
+          isRaisedThreshold: false,
           exceedsMaxEffectiveBalance:
             (combinedBalance ?? movedBalance) > PQ_MAX_EFFECTIVE_BALANCE_ETH,
         };
       }
 
       const combinedBalance = target.effectiveBalance + movedBalance;
-      const sweepThreshold = hasCustomThreshold
+      const registeredThreshold = hasValidThreshold
         ? Number(targetDraft.sweepThreshold.trim())
         : getDefaultSweepThreshold(target.credentials);
+      const sweepThreshold = Math.max(
+        registeredThreshold,
+        target.effectiveBalance,
+      );
       const keptBalance = Math.min(combinedBalance, sweepThreshold);
 
       return {
@@ -238,7 +284,9 @@ export const getConsolidationOutcomes = (
         movedBalance,
         combinedBalance,
         sweepThreshold,
-        isDefaultThreshold: !hasCustomThreshold,
+        isDefaultThreshold:
+          registeredThreshold === getDefaultSweepThreshold(target.credentials),
+        isRaisedThreshold: sweepThreshold > registeredThreshold,
         keptBalance,
         sweptBalance: combinedBalance - keptBalance,
         exceedsMaxEffectiveBalance:
@@ -279,24 +327,18 @@ export const validateDraft = (
   if (effectiveBalanceError) {
     return effectiveBalanceError;
   }
-  if (draft.option === "none") {
-    return undefined;
-  }
   if (draft.option === "sweep") {
     return validateSweepThreshold(draft.sweepThreshold);
   }
   return validateConsolidationTarget(draft.pubkey, draft.consolidationTarget);
 };
 
-export const orderTargetsFirst = (drafts: PqEntryDraft[]): PqEntryDraft[] => {
-  const targets = getConsolidationSourcesByTarget(drafts);
-  const isRegisteringTarget = (d: PqEntryDraft) =>
-    d.option !== "consolidate" && targets.has(d.pubkey.toLowerCase());
-  return [
-    ...drafts.filter(isRegisteringTarget),
-    ...drafts.filter((d) => !isRegisteringTarget(d)),
-  ];
-};
+export const orderConsolidationsLast = (
+  drafts: PqEntryDraft[],
+): PqEntryDraft[] => [
+  ...drafts.filter((d) => d.option !== "consolidate"),
+  ...drafts.filter((d) => d.option === "consolidate"),
+];
 
 export const buildPqMetadata = (
   chainId: number,
@@ -309,7 +351,8 @@ export const buildPqMetadata = (
     role === "validator"
       ? getConsolidationSourcesByTarget(drafts)
       : new Map<string, string[]>();
-  const ordered = role === "validator" ? orderTargetsFirst(drafts) : drafts;
+  const ordered =
+    role === "validator" ? orderConsolidationsLast(drafts) : drafts;
 
   const data = ordered.map((draft) => {
     const effectiveBalance = effectiveBalances.get(draft.pubkey.toLowerCase());
@@ -334,14 +377,6 @@ export const buildPqMetadata = (
       if (sourcesByTarget.has(pubkey)) {
         throw new Error(
           `${pubkey}: cannot consolidate while other validators consolidate into it`,
-        );
-      }
-      if (
-        (sourcesByTarget.get(target)?.length ?? 0) >
-        PQ_MAX_CONSOLIDATIONS_PER_TARGET
-      ) {
-        throw new Error(
-          `${target}: more than ${PQ_MAX_CONSOLIDATIONS_PER_TARGET} validators consolidate into it`,
         );
       }
       entry.consolidation_target = target as `0x${string}`;

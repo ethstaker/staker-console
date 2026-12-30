@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   CircularProgress,
+  Link,
   Typography,
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
@@ -83,6 +84,10 @@ const PqRegistration = ({ role }: PqRegistrationParams) => {
       .sort(byIndex);
   }, [role, validatorsQuery.data, buildersQuery.data]);
 
+  const blsValidatorCount = validatorsQuery.data.validators.filter(
+    (v) => v.credentials === Credentials.bls && v.totalBalance > 0,
+  ).length;
+
   const selectableRows = useMemo(
     () =>
       role === "validator"
@@ -151,22 +156,32 @@ const PqRegistration = ({ role }: PqRegistrationParams) => {
   const handleToggle = (pubkey: string, selected: boolean) => {
     setDrafts((prev) => {
       if (selected) {
-        return { ...prev, [pubkey]: prev[pubkey] ?? createDraft(pubkey) };
+        const row = selectableRows.find((r) => r.pubkey === pubkey);
+        return {
+          ...prev,
+          [pubkey]: prev[pubkey] ?? createDraft(pubkey, row?.credentials),
+        };
       }
       return removeDrafts(prev, new Set([pubkey]));
     });
   };
 
-  const handleToggleAll = (selected: boolean) => {
+  const handleToggleAll = (pubkeys: string[], selected: boolean) => {
+    const toggled = new Set(pubkeys);
     setDrafts((prev) =>
       selected
-        ? Object.fromEntries(
-            selectableRows.map((row) => [
-              row.pubkey,
-              prev[row.pubkey] ?? createDraft(row.pubkey),
-            ]),
-          )
-        : {},
+        ? {
+            ...prev,
+            ...Object.fromEntries(
+              selectableRows
+                .filter((row) => toggled.has(row.pubkey))
+                .map((row) => [
+                  row.pubkey,
+                  prev[row.pubkey] ?? createDraft(row.pubkey, row.credentials),
+                ]),
+            ),
+          }
+        : removeDrafts(prev, toggled),
     );
   };
 
@@ -185,7 +200,7 @@ const PqRegistration = ({ role }: PqRegistrationParams) => {
       }
       const next = { ...prev, [pubkey]: { ...prev[pubkey], ...update } };
       if (target && !next[target.pubkey]) {
-        next[target.pubkey] = createDraft(target.pubkey);
+        next[target.pubkey] = createDraft(target.pubkey, target.credentials);
       }
       return next;
     });
@@ -237,7 +252,7 @@ const PqRegistration = ({ role }: PqRegistrationParams) => {
           generate your post-quantum registration. Select the{" "}
           {role === "validator" ? "validators" : "builders"} to register
           {role === "validator" &&
-            " and, optionally, a sweep threshold or a consolidation target for each"}
+            " and a sweep threshold or a consolidation target for each"}
           . No keys are generated here.
         </Typography>
         <InfoBox type="warning" title="Draft specification">
@@ -248,6 +263,27 @@ const PqRegistration = ({ role }: PqRegistrationParams) => {
             : "execution address of each builder"}
           .
         </InfoBox>
+        {role === "validator" && blsValidatorCount > 0 && (
+          <Box className="mt-6">
+            <InfoBox type="error" title="0x00 credentials">
+              {blsValidatorCount}{" "}
+              {blsValidatorCount === 1
+                ? "validator has 0x00 credentials, cannot register, and is"
+                : "validators have 0x00 credentials, cannot register, and are"}{" "}
+              not listed below. Change {blsValidatorCount === 1 ? "it" : "them"}{" "}
+              to 0x01 credentials before the Izar fork, or{" "}
+              {blsValidatorCount === 1 ? "its balance" : "their balances"} will
+              be locked and cannot be withdrawn. See the{" "}
+              <Link
+                href="https://docs.ethstaker.org/tutorials/updating-withdrawal-credentials/"
+                target="_blank"
+              >
+                Updating Withdrawal Credentials tutorial
+              </Link>
+              .
+            </InfoBox>
+          </Box>
+        )}
       </Box>
 
       {activeQuery.isLoadingError ? (
@@ -275,9 +311,11 @@ const PqRegistration = ({ role }: PqRegistrationParams) => {
         />
       )}
 
-      {role === "validator" && activeQuery.isSuccess && (
-        <PqRegistrationSummary validators={rows} drafts={selectedDrafts} />
-      )}
+      {role === "validator" &&
+        !activeQuery.isLoading &&
+        !activeQuery.isLoadingError && (
+          <PqRegistrationSummary validators={rows} drafts={selectedDrafts} />
+        )}
 
       <Box className="mt-6 rounded-sm bg-background p-6">
         <Box className="mb-4 flex items-center justify-between">

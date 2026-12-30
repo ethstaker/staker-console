@@ -8,6 +8,7 @@ import {
   getConsolidationSourcesByTarget,
   getConsolidationOutcomes,
   getConsolidationTargetIssue,
+  getConsolidationTargetWarnings,
   getDefaultSweepThreshold,
   removeDrafts,
   getPqMetadataFileName,
@@ -28,8 +29,12 @@ describe("validateSweepThreshold", () => {
     expect(validateSweepThreshold(" 1000 ")).toBeUndefined();
   });
 
-  it("rejects empty, fractional and non-numeric input", () => {
+  it("requires a value", () => {
     expect(validateSweepThreshold("")).toBeDefined();
+    expect(validateSweepThreshold("  ")).toBeDefined();
+  });
+
+  it("rejects fractional and non-numeric input", () => {
     expect(validateSweepThreshold("100.5")).toBeDefined();
     expect(validateSweepThreshold("1e3")).toBeDefined();
     expect(validateSweepThreshold("-64")).toBeDefined();
@@ -43,14 +48,18 @@ describe("validateSweepThreshold", () => {
 });
 
 describe("getSweepThresholdWarning", () => {
-  it("warns when below the current balance", () => {
-    expect(getSweepThresholdWarning("64", 100)).toBeDefined();
+  it("warns that a threshold below the effective balance will be raised", () => {
+    expect(getSweepThresholdWarning("64", 2000)).toMatch(
+      /2,000 ETH will be used instead of 64 ETH/,
+    );
+    expect(getSweepThresholdWarning("100", 100)).toBeUndefined();
     expect(getSweepThresholdWarning("128", 100)).toBeUndefined();
   });
 
   it("does not warn without a balance or on invalid input", () => {
     expect(getSweepThresholdWarning("64")).toBeUndefined();
     expect(getSweepThresholdWarning("abc", 100)).toBeUndefined();
+    expect(getSweepThresholdWarning("", 100)).toBeUndefined();
   });
 });
 
@@ -71,21 +80,60 @@ describe("validateConsolidationTarget", () => {
   });
 });
 
-describe("getConsolidationTargetIssue", () => {
-  const makeValidator = (overrides: Partial<Validator>): Validator => ({
-    index: "1",
-    pubkey: target as `0x${string}`,
-    credentials: Credentials.compounding,
-    withdrawalAddress: "0x0000000000000000000000000000000000000001",
-    totalBalance: 32,
-    effectiveBalance: 32,
-    activationEpoch: 0,
-    pendingDepositChange: 0,
-    pendingWithdrawalChange: 0,
-    status: ValidatorStatus.active_ongoing,
-    ...overrides,
+const makeValidator = (overrides: Partial<Validator>): Validator => ({
+  index: "1",
+  pubkey: target as `0x${string}`,
+  credentials: Credentials.compounding,
+  withdrawalAddress: "0x0000000000000000000000000000000000000001",
+  totalBalance: 32,
+  effectiveBalance: 32,
+  activationEpoch: 0,
+  pendingDepositChange: 0,
+  pendingWithdrawalChange: 0,
+  status: ValidatorStatus.active_ongoing,
+  ...overrides,
+});
+
+describe("getConsolidationTargetWarnings", () => {
+  const own = {
+    isExternal: false,
+    isRegistering: true,
+  };
+
+  it("does not warn for an active target registering in this file", () => {
+    expect(getConsolidationTargetWarnings(makeValidator({}), own)).toEqual([]);
   });
 
+  it.each([
+    ValidatorStatus.pending_initialized,
+    ValidatorStatus.pending_queued,
+    ValidatorStatus.unknown,
+  ])("warns when the target is not active yet (%s)", (status) => {
+    expect(
+      getConsolidationTargetWarnings(makeValidator({ status }), own),
+    ).toEqual([expect.stringMatching(/not active yet/)]);
+  });
+
+  it("warns that an external target must already be registered", () => {
+    expect(
+      getConsolidationTargetWarnings(makeValidator({}), {
+        isExternal: true,
+        isRegistering: false,
+      }),
+    ).toEqual([expect.stringMatching(/must be registered by its owner/)]);
+  });
+
+  it("gives both warnings for a pending external target", () => {
+    expect(
+      getConsolidationTargetWarnings(
+        makeValidator({ status: ValidatorStatus.pending_queued }),
+        { isExternal: true, isRegistering: false },
+      ),
+    ).toHaveLength(2);
+  });
+});
+
+describe("getConsolidationTargetIssue", () => {
   it("accepts an active 0x02 validator", () => {
     expect(
       getConsolidationTargetIssue(source, makeValidator({})),
@@ -101,11 +149,17 @@ describe("getConsolidationTargetIssue", () => {
     ).toBeUndefined();
   });
 
-  it("rejects non-compounding targets", () => {
+  it("accepts 0x01 targets and rejects 0x00 targets", () => {
     expect(
       getConsolidationTargetIssue(
         source,
         makeValidator({ credentials: Credentials.execution }),
+      ),
+    ).toBeUndefined();
+    expect(
+      getConsolidationTargetIssue(
+        source,
+        makeValidator({ credentials: Credentials.bls }),
       ),
     ).toBeDefined();
   });
@@ -217,6 +271,19 @@ describe("removeDrafts", () => {
   });
 });
 
+describe("createDraft", () => {
+  it("pre-fills the sweep threshold from the credentials", () => {
+    expect(createDraft(source, Credentials.execution)).toMatchObject({
+      option: "sweep",
+      sweepThreshold: "32",
+    });
+    expect(createDraft(source, Credentials.compounding)).toMatchObject({
+      option: "sweep",
+      sweepThreshold: "2048",
+    });
+  });
+});
+
 describe("getDefaultSweepThreshold", () => {
   it("defaults 0x01 validators to 32 ETH and 0x02 validators to 2048 ETH", () => {
     expect(getDefaultSweepThreshold(Credentials.execution)).toBe(32);
@@ -256,7 +323,7 @@ describe("getConsolidationOutcomes", () => {
     const [outcome] = getConsolidationOutcomes(validators, [
       consolidate(source, target),
       consolidate(third, target),
-      createDraft(target),
+      createDraft(target, Credentials.compounding),
     ]);
     expect(outcome).toMatchObject({
       targetIndex: "2",
@@ -283,6 +350,21 @@ describe("getConsolidationOutcomes", () => {
       isDefaultThreshold: false,
       keptBalance: 4096,
       sweptBalance: 0,
+    });
+  });
+
+  it("raises a threshold below the target's effective balance to that balance", () => {
+    const [outcome] = getConsolidationOutcomes(validators, [
+      consolidate(third, target),
+      { ...createDraft(target), option: "sweep", sweepThreshold: "64" },
+    ]);
+    expect(outcome).toMatchObject({
+      combinedBalance: 2080,
+      sweepThreshold: 2048,
+      isDefaultThreshold: false,
+      isRaisedThreshold: true,
+      keptBalance: 2048,
+      sweptBalance: 32,
     });
   });
 
@@ -367,7 +449,7 @@ describe("validateDraft", () => {
   });
 
   it("requires a validator effective balance from 17 to 2048 ETH", () => {
-    const draft = createDraft(source);
+    const draft = createDraft(source, Credentials.execution);
     expect(validateDraft("validator", draft)).toBeDefined();
     expect(validateDraft("validator", draft, 16)).toBeDefined();
     expect(validateDraft("validator", draft, 17)).toBeUndefined();
@@ -388,19 +470,21 @@ describe("buildPqMetadata", () => {
     [target, 2048],
     [third, 64],
   ]);
+  const register = (pubkey: string) =>
+    createDraft(pubkey, Credentials.execution);
   const consolidate = (pubkey: string, into: string) => ({
     ...createDraft(pubkey),
     option: "consolidate" as const,
     consolidationTarget: into,
   });
 
-  it("includes eb and omits optional fields when no option is chosen", () => {
+  it("includes eb and the pre-filled sweep threshold", () => {
     expect(
-      buildPqMetadata(1, "validator", [createDraft(source)], balances),
+      buildPqMetadata(1, "validator", [register(source)], balances),
     ).toEqual({
       role: "validator",
       chain_id: 1,
-      data: [{ pubkey: source.toLowerCase(), eb: 32 }],
+      data: [{ pubkey: source.toLowerCase(), eb: 32, sweep_threshold: 32 }],
     });
   });
 
@@ -431,34 +515,34 @@ describe("buildPqMetadata", () => {
     ]);
   });
 
-  it("lists registering consolidation targets first", () => {
+  it("lists registering validators first, then consolidations, keeping order within each", () => {
     const fourth = "0x" + "e5".repeat(48);
     const result = buildPqMetadata(
       1,
       "validator",
       [
         consolidate(source, third),
+        register(fourth),
         consolidate(target, third),
-        createDraft(third),
-        createDraft(fourth),
+        register(third),
       ],
       new Map([...balances, [fourth, 32]]),
     );
 
     expect(result.data.map((e) => e.pubkey)).toEqual([
+      fourth,
       third,
       source.toLowerCase(),
       target,
-      fourth,
     ]);
   });
 
-  it("keeps order when the target is not in the file", () => {
+  it("lists consolidations last when the target is not in the file", () => {
     const external = "0x" + "d4".repeat(48);
     const result = buildPqMetadata(
       1,
       "validator",
-      [createDraft(third), consolidate(source, external)],
+      [consolidate(source, external), register(third)],
       balances,
     );
 
@@ -512,25 +596,19 @@ describe("buildPqMetadata", () => {
     ).toThrow(/consolidate into it/);
   });
 
-  it("allows 255 consolidations into one target and rejects 256", () => {
-    const makeSources = (count: number) =>
-      Array.from({ length: count }, (_, i) =>
-        consolidate("0x" + i.toString(16).padStart(96, "0"), target),
-      );
-    const makeBalances = (count: number) =>
-      new Map(
-        Array.from({ length: count }, (_, i): [string, number] => [
-          "0x" + i.toString(16).padStart(96, "0"),
-          32,
-        ]),
-      );
+  it("does not limit the number of consolidations into one target", () => {
+    const pubkeys = Array.from(
+      { length: 300 },
+      (_, i) => "0x" + i.toString(16).padStart(96, "0"),
+    );
+    const result = buildPqMetadata(
+      1,
+      "validator",
+      pubkeys.map((pubkey) => consolidate(pubkey, target)),
+      new Map(pubkeys.map((pubkey) => [pubkey, 20])),
+    );
 
-    expect(() =>
-      buildPqMetadata(1, "validator", makeSources(255), makeBalances(255)),
-    ).not.toThrow();
-    expect(() =>
-      buildPqMetadata(1, "validator", makeSources(256), makeBalances(256)),
-    ).toThrow(/more than 255/);
+    expect(result.data).toHaveLength(300);
   });
 
   it("throws on duplicate pubkeys", () => {
@@ -538,7 +616,7 @@ describe("buildPqMetadata", () => {
       buildPqMetadata(
         1,
         "validator",
-        [createDraft(source), createDraft(source.toLowerCase())],
+        [register(source), register(source.toLowerCase())],
         balances,
       ),
     ).toThrow(/duplicate/);

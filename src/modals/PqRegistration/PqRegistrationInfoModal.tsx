@@ -15,7 +15,6 @@ import { BaseDialog } from "@/modals/BaseDialog";
 import {
   PQ_DEFAULT_COMPOUNDING_SWEEP_THRESHOLD_ETH,
   PQ_DEFAULT_EXECUTION_SWEEP_THRESHOLD_ETH,
-  PQ_MAX_CONSOLIDATIONS_PER_TARGET,
   PQ_MAX_EFFECTIVE_BALANCE_ETH,
   PQ_MAX_SWEEP_THRESHOLD_ETH,
   PQ_MIN_SWEEP_THRESHOLD_ETH,
@@ -29,7 +28,7 @@ interface PqRegistrationInfoModalProps {
 }
 
 const CLI_DOCS_URL =
-  "https://github.com/ethstaker/ethstaker-deposit-cli/blob/feat/eip-8483/docs/src/pq_registration.md";
+  "https://github.com/ethstaker/ethstaker-deposit-cli/blob/main/docs/src/pq_registration.md";
 
 const Code = ({ children }: { children: ReactNode }) => (
   <code className="rounded bg-[#171717] px-1 text-white">{children}</code>
@@ -95,7 +94,7 @@ export const PqRegistrationInfoModal: React.FC<
             <Box className="mb-8">
               <InfoBox title="Registration is required" type="error">
                 {isValidator
-                  ? "Every validator must register a post-quantum key, or a consolidation into a validator that does, before the Izar fork. At the fork, a validator that is not registered is exited, and its balance is swept to its withdrawal address."
+                  ? "Every validator must register a post-quantum key, or a consolidation into a validator that does, before the Izar fork. At the fork, a validator that is not registered is exited. Its balance is swept to its withdrawal address, or locked if it still has 0x00 credentials."
                   : "Every builder must register a post-quantum key from its execution address before the Izar fork. This is not optional."}
               </InfoBox>
             </Box>
@@ -149,7 +148,7 @@ export const PqRegistrationInfoModal: React.FC<
                   {isValidator && ", choose an option for each,"} and download
                   the file.{" "}
                   {isValidator
-                    ? "Consolidation targets are listed first, followed by every other validator in index order. Each entry includes the validator's current effective balance."
+                    ? "Registering validators are listed first, followed by consolidating validators, each in index order. Each entry includes the validator's current effective balance."
                     : "Entries are listed in builder index order."}
                 </Typography>
 
@@ -163,9 +162,20 @@ export const PqRegistrationInfoModal: React.FC<
                   ./deposit.sh pq-registration --chain {chain} --from_json
                   &lt;downloaded file&gt;
                 </Box>
-                <Typography className="mb-4 text-secondaryText" variant="body1">
+                <Typography className="mb-3 text-secondaryText" variant="body1">
                   If <Code>--start_index</Code> is not provided, it defaults to
-                  0 and increases by one for each {role} in the file.
+                  0 and increases by one for each registering {role}.
+                  {isValidator &&
+                    " Consolidating validators are listed last and do not use a key."}
+                </Typography>
+                <Typography className="mb-4 text-secondaryText" variant="body1">
+                  If you register more {role}s later with the same mnemonic, do
+                  not start from 0 again. Add the number of {role}s you
+                  registered to the starting index you used. For example, after
+                  registering 3 {role}s starting at 0, use{" "}
+                  <Code>--start_index 3</Code>. Reusing an index gives two{" "}
+                  {role}s the same key, and the network ignores the second
+                  registration.
                 </Typography>
 
                 <Typography className="mb-2 font-semibold text-white">
@@ -194,26 +204,33 @@ export const PqRegistrationInfoModal: React.FC<
                     to its withdrawal address.
                   </Bullet>
                   <Bullet label="Sweep threshold">
-                    A custom threshold from {PQ_MIN_SWEEP_THRESHOLD_ETH} to{" "}
+                    The threshold can be from {PQ_MIN_SWEEP_THRESHOLD_ETH} to{" "}
                     {PQ_MAX_SWEEP_THRESHOLD_ETH.toLocaleString("en-US")} whole
-                    ETH is used as given. Without one, a 0x01 validator gets{" "}
-                    {PQ_DEFAULT_EXECUTION_SWEEP_THRESHOLD_ETH} ETH, and a 0x02
-                    validator gets{" "}
+                    ETH. It starts at the default, which is{" "}
+                    {PQ_DEFAULT_EXECUTION_SWEEP_THRESHOLD_ETH} ETH for a 0x01
+                    validator and{" "}
                     {PQ_DEFAULT_COMPOUNDING_SWEEP_THRESHOLD_ETH.toLocaleString(
                       "en-US",
                     )}{" "}
-                    ETH.
+                    ETH for a 0x02 validator. A threshold below the
+                    validator&apos;s effective balance at the fork is raised to
+                    that balance, so that a registration cannot be used to
+                    withdraw stake without going through the exit queue. To use
+                    a lower threshold, partially withdraw down to it before the
+                    fork. If you upgrade a validator from 0x01 to 0x02 after
+                    registering it, register it again with a higher threshold,
+                    or its rewards will be swept instead of compounding.
                   </Bullet>
                   <Bullet label="Consolidated">
-                    The validator gets no post-quantum key. Its effective
-                    balance moves into the target, and it is then exited. The
-                    target keeps up to its sweep threshold, and the rest is
-                    swept. If the combined effective balance is above{" "}
+                    The validator gets no post-quantum key. Its balance moves
+                    into the target, up to the target&apos;s sweep threshold,
+                    and it is then exited. Any balance that does not fit stays
+                    on the consolidating validator and is swept to that
+                    validator&apos;s withdrawal address. If the combined
+                    effective balance is above{" "}
                     {PQ_MAX_EFFECTIVE_BALANCE_ETH.toLocaleString("en-US")} ETH,
                     at least the excess is swept. The target must be registered
-                    for itself, at most {PQ_MAX_CONSOLIDATIONS_PER_TARGET}{" "}
-                    validators can consolidate into one target, and a target
-                    cannot itself consolidate.
+                    for itself, and it cannot itself consolidate.
                   </Bullet>
                   <Bullet label="Not registered">
                     The validator is exited, and its balance is swept to its
@@ -221,8 +238,10 @@ export const PqRegistrationInfoModal: React.FC<
                   </Bullet>
                   <Bullet label="0x00 validators">
                     These cannot register and are not listed here. Change them
-                    to 0x01 credentials first, or they are exited like any other
-                    unregistered validator.
+                    to 0x01 credentials before the fork, then register them. If
+                    they still have 0x00 credentials at the fork, they are
+                    exited and their balance is locked. Credentials cannot be
+                    changed after the fork, so the balance cannot be withdrawn.
                   </Bullet>
                 </InfoBox>
               </Box>

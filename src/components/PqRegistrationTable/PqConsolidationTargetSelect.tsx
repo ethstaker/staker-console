@@ -9,7 +9,8 @@ import { Validator } from "@/types/validator";
 import { isValidPubkey } from "@/utils/hex";
 import {
   getConsolidationTargetIssue,
-  PQ_MAX_CONSOLIDATIONS_PER_TARGET,
+  getConsolidationTargetWarnings,
+  isNotYetActive,
 } from "@/utils/pqRegistration";
 
 import { WarningTooltip } from "./WarningTooltip";
@@ -20,7 +21,6 @@ interface PqConsolidationTargetSelectParams {
   ownValidators: Validator[];
   consolidatingPubkeys: Set<string>;
   registeringPubkeys: Set<string>;
-  sourcesByTarget: Map<string, string[]>;
   onChange: (pubkey: string) => void;
 }
 
@@ -35,7 +35,6 @@ export const PqConsolidationTargetSelect = ({
   ownValidators,
   consolidatingPubkeys,
   registeringPubkeys,
-  sourcesByTarget,
   onChange,
 }: PqConsolidationTargetSelectParams) => {
   const [inputValue, setInputValue] = useState("");
@@ -101,28 +100,21 @@ export const PqConsolidationTargetSelect = ({
     if (consolidatingPubkeys.has(key)) {
       return `Validator ${v.index} is set to consolidate into another validator, so it can't be a consolidation target`;
     }
-    const sources = (sourcesByTarget.get(key) ?? []).filter(
-      (source) => source !== sourcePubkey.toLowerCase(),
-    );
-    if (sources.length >= PQ_MAX_CONSOLIDATIONS_PER_TARGET) {
-      return `Validator ${v.index} already has ${PQ_MAX_CONSOLIDATIONS_PER_TARGET} validators consolidating into it, the most allowed`;
-    }
     return undefined;
   };
 
-  const targetWarning = !selected
-    ? undefined
-    : isExternal(selected)
-      ? `Validator ${selected.index} is not associated with the connected wallet.`
-      : !registeringPubkeys.has(selectedPubkey)
-        ? `Validator ${selected.index} is not registering in this file.`
-        : undefined;
+  const targetWarnings = selected
+    ? getConsolidationTargetWarnings(selected, {
+        isExternal: isExternal(selected),
+        isRegistering: registeringPubkeys.has(selectedPubkey),
+      })
+    : [];
 
   const noOptionsText = pastedPubkey
     ? isSearching
       ? "Looking up validator..."
       : "No validator found for this public key"
-    : "No 0x02 validators available; paste a public key to search";
+    : "No eligible validators available; paste a public key to search";
 
   return (
     <Autocomplete
@@ -169,6 +161,11 @@ export const PqConsolidationTargetSelect = ({
                       <Warning fontSize="inherit" /> External
                     </Typography>
                   )}
+                  {isNotYetActive(v) && (
+                    <Typography className="flex items-center gap-1 text-xs text-warning">
+                      <Warning fontSize="inherit" /> Not active yet
+                    </Typography>
+                  )}
                 </Box>
                 <Typography className="font-mono text-xs text-secondaryText">
                   {shorten(v.pubkey)}
@@ -190,17 +187,10 @@ export const PqConsolidationTargetSelect = ({
         <CustomTextField
           {...params}
           placeholder="Select or paste a public key"
+          helperText={targetWarnings.join(" ")}
           slotProps={{
             ...params.slotProps,
-            input: {
-              ...params.slotProps.input,
-              endAdornment: (
-                <>
-                  {targetWarning && <WarningTooltip reason={targetWarning} />}
-                  {params.slotProps.input.endAdornment}
-                </>
-              ),
-            },
+            formHelperText: { className: "text-warning" },
           }}
         />
       )}

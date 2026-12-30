@@ -73,6 +73,7 @@ export const PqRegistrationSummary = ({
         .map((v) => ({
           pubkey: v.pubkey,
           index: v.index,
+          balance: v.totalBalance,
           effectiveBalance: v.effectiveBalance,
           credentials: v.credentials,
         })),
@@ -96,9 +97,11 @@ export const PqRegistrationSummary = ({
           {unregistered.count}{" "}
           {unregistered.count === 1 ? "validator is" : "validators are"} not in
           this file, with {formatEth(unregistered.effectiveBalance)} of
-          effective balance. Unless registered in another submission, they will
-          be exited at the Izar fork, and their balance will be swept to their
-          withdrawal address.
+          effective balance. Unless registered in another submission,{" "}
+          {unregistered.count === 1 ? "it" : "they"} will be exited at the Izar
+          fork, and {unregistered.count === 1 ? "its" : "their"} balance will be
+          swept to {unregistered.count === 1 ? "its" : "their"} withdrawal
+          address.
         </InfoBox>
       )}
 
@@ -114,7 +117,9 @@ export const PqRegistrationSummary = ({
             threshold, and {exitedCount === 1 ? "is" : "are"} then exited. Any
             balance that does not fit stays on the consolidating validator and
             is swept to that validator&apos;s withdrawal address. Amounts are
-            estimates based on current effective balances.
+            estimates based on current balances. They will change as validators
+            earn rewards, and do not include pending withdrawals or
+            consolidations.
           </Typography>
 
           <TableContainer>
@@ -166,7 +171,7 @@ export const PqRegistrationSummary = ({
                             {formatEth(combinedBalance)}
                             {outcome.exceedsMaxEffectiveBalance && (
                               <WarningTooltip
-                                reason={`The combined effective balance is above the ${PQ_MAX_EFFECTIVE_BALANCE_ETH.toLocaleString("en-US")} ETH maximum, so at least ${formatEth(combinedBalance - PQ_MAX_EFFECTIVE_BALANCE_ETH)} will be swept.`}
+                                reason={`The combined balance is above the ${PQ_MAX_EFFECTIVE_BALANCE_ETH.toLocaleString("en-US")} ETH maximum, so at least ${formatEth(combinedBalance - PQ_MAX_EFFECTIVE_BALANCE_ETH)} will be swept.`}
                               />
                             )}
                           </Box>

@@ -226,8 +226,8 @@ export const PqRegistrationInfoModal: React.FC<
                     into the target, up to the target&apos;s sweep threshold,
                     and it is then exited. Any balance that does not fit stays
                     on the consolidating validator and is swept to that
-                    validator&apos;s withdrawal address. If the combined
-                    effective balance is above{" "}
+                    validator&apos;s withdrawal address. If the combined balance
+                    is above{" "}
                     {PQ_MAX_EFFECTIVE_BALANCE_ETH.toLocaleString("en-US")} ETH,
                     at least the excess is swept. The target must be registered
                     for itself, and it cannot itself consolidate.
@@ -237,11 +237,13 @@ export const PqRegistrationInfoModal: React.FC<
                     withdrawal address.
                   </Bullet>
                   <Bullet label="0x00 validators">
-                    These cannot register and are not listed here. Change them
-                    to 0x01 credentials before the fork, then register them. If
-                    they still have 0x00 credentials at the fork, they are
-                    exited and their balance is locked. Credentials cannot be
-                    changed after the fork, so the balance cannot be withdrawn.
+                    These cannot register. They have no withdrawal address, so
+                    they cannot be found from your wallet and are not listed
+                    here. Change them to 0x01 credentials before the fork, then
+                    register them. If they still have 0x00 credentials at the
+                    fork, they are exited and their balance is locked.
+                    Credentials cannot be changed after the fork, so the balance
+                    cannot be withdrawn.
                   </Bullet>
                 </InfoBox>
               </Box>

@@ -1,6 +1,7 @@
 import {
   Box,
   Checkbox,
+  Link,
   MenuItem,
   Table,
   TableBody,
@@ -11,6 +12,7 @@ import {
 } from "@mui/material";
 import clsx from "clsx";
 import { useMemo, useState } from "react";
+import { useChainId } from "wagmi";
 
 import { CredentialsTag } from "@/components/CredentialsTag";
 import {
@@ -21,7 +23,8 @@ import {
 import { CustomTextField } from "@/components/CustomTextField";
 import { ExplorerLink } from "@/components/ExplorerLink";
 import { FilterInput } from "@/components/Input";
-import { Credentials, Validator } from "@/types/validator";
+import { getBuilderExplorer } from "@/config/networks";
+import { Credentials, Validator, ValidatorStatus } from "@/types/validator";
 import {
   getSweepThresholdWarning,
   PqEntryDraft,
@@ -41,7 +44,11 @@ export type PqRegistrationRow = {
   balance: number;
   effectiveBalance: number;
   credentials?: Credentials;
+  status?: ValidatorStatus;
 };
+
+const shortenPubkey = (pubkey: string) =>
+  `${pubkey.slice(0, 6)}...${pubkey.slice(-6)}`;
 
 interface PqRegistrationTableParams {
   role: PqRole;
@@ -69,6 +76,7 @@ export const PqRegistrationTable = ({
 }: PqRegistrationTableParams) => {
   const [searchQuery, setSearchQuery] = useState("");
   const isValidatorRole = role === "validator";
+  const builderExplorer = getBuilderExplorer(useChainId());
 
   const filteredRows = useMemo(() => {
     const query = searchQuery.toLowerCase();
@@ -167,6 +175,7 @@ export const PqRegistrationTable = ({
       return (
         <PqConsolidationTargetSelect
           sourcePubkey={row.pubkey}
+          sourceStatus={row.status}
           value={draft.consolidationTarget}
           ownValidators={ownValidators}
           consolidatingPubkeys={consolidatingPubkeys}
@@ -256,7 +265,22 @@ export const PqRegistrationTable = ({
                   </CustomTableCell>
                   <CustomTableCell>{row.index}</CustomTableCell>
                   <CustomTableCell>
-                    <ExplorerLink hash={row.pubkey} type="publickey" shorten />
+                    {isValidatorRole ? (
+                      <ExplorerLink
+                        hash={row.pubkey}
+                        type="publickey"
+                        shorten
+                      />
+                    ) : builderExplorer ? (
+                      <Link
+                        href={`${builderExplorer}${row.pubkey}`}
+                        target="_blank"
+                      >
+                        {shortenPubkey(row.pubkey)}
+                      </Link>
+                    ) : (
+                      shortenPubkey(row.pubkey)
+                    )}
                   </CustomTableCell>
                   {isValidatorRole && (
                     <CustomTableCell>

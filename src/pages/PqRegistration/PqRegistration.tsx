@@ -70,6 +70,7 @@ const PqRegistration = ({ role }: PqRegistrationParams) => {
           balance: v.totalBalance,
           effectiveBalance: v.effectiveBalance,
           credentials: v.credentials,
+          status: v.status,
         }))
         .sort(byIndex);
     }
@@ -83,10 +84,6 @@ const PqRegistration = ({ role }: PqRegistrationParams) => {
       }))
       .sort(byIndex);
   }, [role, validatorsQuery.data, buildersQuery.data]);
-
-  const blsValidatorCount = validatorsQuery.data.validators.filter(
-    (v) => v.credentials === Credentials.bls && v.totalBalance > 0,
-  ).length;
 
   const selectableRows = useMemo(
     () =>
@@ -263,17 +260,13 @@ const PqRegistration = ({ role }: PqRegistrationParams) => {
             : "execution address of each builder"}
           .
         </InfoBox>
-        {role === "validator" && blsValidatorCount > 0 && (
+        {role === "validator" && (
           <Box className="mt-6">
-            <InfoBox type="error" title="0x00 credentials">
-              {blsValidatorCount}{" "}
-              {blsValidatorCount === 1
-                ? "validator has 0x00 credentials, cannot register, and is"
-                : "validators have 0x00 credentials, cannot register, and are"}{" "}
-              not listed below. Change {blsValidatorCount === 1 ? "it" : "them"}{" "}
-              to 0x01 credentials before the Izar fork, or{" "}
-              {blsValidatorCount === 1 ? "its balance" : "their balances"} will
-              be locked and cannot be withdrawn. See the{" "}
+            <InfoBox type="warning" title="0x00 credentials">
+              Validators with 0x00 credentials cannot be found from your wallet
+              address, so they are not listed here. Change them to 0x01
+              credentials before the Izar fork, or their balance will be locked.
+              See the{" "}
               <Link
                 href="https://docs.ethstaker.org/tutorials/updating-withdrawal-credentials/"
                 target="_blank"

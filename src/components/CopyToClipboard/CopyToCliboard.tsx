@@ -27,7 +27,7 @@ export const CopyToClipboard = ({ children, text }: CopyToClipboardProps) => {
 
   return (
     <Box
-      className={canCopy ? "cursor-pointer relative" : undefined}
+      className={canCopy ? "relative cursor-pointer" : "relative"}
       onClick={handleCopy}
     >
       {children}

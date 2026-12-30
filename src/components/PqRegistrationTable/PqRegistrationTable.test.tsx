@@ -9,7 +9,8 @@ import { createDraft, PqEntryDraft } from "@/utils/pqRegistration";
 import { PqRegistrationTable } from "./PqRegistrationTable";
 
 vi.mock("@/config/appkit", () => ({ config: {} }));
-vi.mock("wagmi", () => ({ useChainId: () => 1 }));
+const chain = vi.hoisted(() => ({ id: 1 }));
+vi.mock("wagmi", () => ({ useChainId: () => chain.id }));
 
 const pubkey = (byte: string) => `0x${byte.repeat(48)}` as `0x${string}`;
 const row = (index: string, byte: string, effectiveBalance = 32) => ({
@@ -106,5 +107,61 @@ describe("PqRegistrationTable header checkbox", () => {
     expect(header().checked).toBe(true);
     await filter("222");
     expect(header().checked).toBe(false);
+  });
+});
+
+describe("PqRegistrationTable public key links", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  const getHref = async (role: "validator" | "builder", chainId: number) => {
+    chain.id = chainId;
+    await act(async () =>
+      root.render(
+        <PqRegistrationTable
+          role={role}
+          rows={[rows[0]]}
+          ownValidators={[]}
+          drafts={{}}
+          onToggle={vi.fn()}
+          onToggleAll={vi.fn()}
+          onChange={vi.fn()}
+        />,
+      ),
+    );
+    expect(container.querySelector("tbody")!.textContent).toContain(
+      "0xa1a1...a1a1a1",
+    );
+    return container.querySelector("tbody a")?.getAttribute("href");
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+    chain.id = 1;
+    vi.unstubAllGlobals();
+  });
+
+  it("links builders to the builder explorer on Hoodi", async () => {
+    expect(await getHref("builder", 560048)).toBe(
+      `https://dora.hoodi.ethpandaops.io/builder/${pubkey("a1")}`,
+    );
+  });
+
+  it("does not link builders on a network without a builder explorer", async () => {
+    expect(await getHref("builder", 1)).toBeUndefined();
+  });
+
+  it("links validators to the validator explorer", async () => {
+    expect(await getHref("validator", 1)).toBe(
+      `https://beaconcha.in/validator/${pubkey("a1")}`,
+    );
   });
 });

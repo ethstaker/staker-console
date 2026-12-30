@@ -1,13 +1,14 @@
 import { Warning } from "@mui/icons-material";
 import { Autocomplete, Box, Typography } from "@mui/material";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { CredentialsTag } from "@/components/CredentialsTag";
 import { CustomTextField } from "@/components/CustomTextField";
 import { useValidator } from "@/hooks/useValidator";
-import { Validator } from "@/types/validator";
+import { Validator, ValidatorStatus } from "@/types/validator";
 import { isValidPubkey } from "@/utils/hex";
 import {
+  getConsolidationSourceWarning,
   getConsolidationTargetIssue,
   getConsolidationTargetWarnings,
   isNotYetActive,
@@ -17,6 +18,7 @@ import { WarningTooltip } from "./WarningTooltip";
 
 interface PqConsolidationTargetSelectParams {
   sourcePubkey: string;
+  sourceStatus?: ValidatorStatus;
   value: string;
   ownValidators: Validator[];
   consolidatingPubkeys: Set<string>;
@@ -31,6 +33,7 @@ const getLabel = (v: Validator) => `${v.index} · ${shorten(v.pubkey)}`;
 
 export const PqConsolidationTargetSelect = ({
   sourcePubkey,
+  sourceStatus,
   value,
   ownValidators,
   consolidatingPubkeys,
@@ -93,6 +96,13 @@ export const PqConsolidationTargetSelect = ({
   const selected =
     options.find((v) => v.pubkey.toLowerCase() === selectedPubkey) ?? null;
 
+  const selectedKey = selected?.pubkey.toLowerCase() ?? "";
+  const previousSelectedKeyRef = useRef("");
+
+  useEffect(() => {
+    previousSelectedKeyRef.current = selectedKey;
+  }, [selectedKey]);
+
   const isExternal = (v: Validator) => !ownByPubkey.has(v.pubkey.toLowerCase());
 
   const getBlockedReason = (v: Validator) => {
@@ -110,6 +120,11 @@ export const PqConsolidationTargetSelect = ({
       })
     : [];
 
+  const warnings = [
+    getConsolidationSourceWarning(sourceStatus),
+    ...targetWarnings,
+  ].filter((warning) => !!warning);
+
   const noOptionsText = pastedPubkey
     ? isSearching
       ? "Looking up validator..."
@@ -122,7 +137,15 @@ export const PqConsolidationTargetSelect = ({
       options={options}
       value={selected}
       inputValue={inputValue}
-      onInputChange={(_, next) => setInputValue(next)}
+      onInputChange={(_, next, reason) => {
+        if (
+          reason === "reset" &&
+          selectedKey === previousSelectedKeyRef.current
+        ) {
+          return;
+        }
+        setInputValue(next);
+      }}
       onChange={(_, next) => onChange(next?.pubkey ?? "")}
       isOptionEqualToValue={(a, b) =>
         a.pubkey.toLowerCase() === b.pubkey.toLowerCase()
@@ -187,7 +210,7 @@ export const PqConsolidationTargetSelect = ({
         <CustomTextField
           {...params}
           placeholder="Select or paste a public key"
-          helperText={targetWarnings.join(" ")}
+          helperText={warnings.join(" ")}
           slotProps={{
             ...params.slotProps,
             formHelperText: { className: "text-warning" },

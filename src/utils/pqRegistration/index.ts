@@ -41,6 +41,7 @@ export const getDefaultSweepThreshold = (credentials?: Credentials) =>
 export type PqValidatorBalance = {
   pubkey: string;
   index: string;
+  balance: number;
   effectiveBalance: number;
   credentials?: Credentials;
 };
@@ -138,8 +139,15 @@ const PQ_NOT_YET_ACTIVE_STATUSES = [
   ValidatorStatus.unknown,
 ];
 
-export const isNotYetActive = (validator: Validator): boolean =>
-  PQ_NOT_YET_ACTIVE_STATUSES.includes(validator.status);
+export const isNotYetActive = ({ status }: Pick<Validator, "status">) =>
+  PQ_NOT_YET_ACTIVE_STATUSES.includes(status);
+
+export const getConsolidationSourceWarning = (
+  status?: ValidatorStatus,
+): string | undefined =>
+  status && isNotYetActive({ status })
+    ? "This validator is not active yet. If it is still not active at the Izar fork, this consolidation will be ignored and the validator will be exited."
+    : undefined;
 
 export const getConsolidationTargetWarnings = (
   target: Validator,
@@ -219,6 +227,8 @@ export const getConsolidationSourcesByTarget = (
   return sourcesByTarget;
 };
 
+const roundToGwei = (eth: number) => Math.round(eth * 1e9) / 1e9;
+
 export const getConsolidationOutcomes = (
   validators: PqValidatorBalance[],
   drafts: PqEntryDraft[],
@@ -234,10 +244,11 @@ export const getConsolidationOutcomes = (
     ([targetPubkey, sources]) => {
       const target = byPubkey.get(targetPubkey);
       const targetDraft = draftByPubkey.get(targetPubkey);
-      const movedBalance = sources.reduce(
-        (total, source) =>
-          total + (byPubkey.get(source)?.effectiveBalance ?? 0),
-        0,
+      const movedBalance = roundToGwei(
+        sources.reduce(
+          (total, source) => total + (byPubkey.get(source)?.balance ?? 0),
+          0,
+        ),
       );
       const isTargetRegistering =
         !!targetDraft && targetDraft.option !== "consolidate";
@@ -248,7 +259,7 @@ export const getConsolidationOutcomes = (
       if (!target) {
         const external = externalByPubkey.get(targetPubkey);
         const combinedBalance = external
-          ? external.effectiveBalance + movedBalance
+          ? roundToGwei(external.balance + movedBalance)
           : undefined;
         return {
           targetPubkey,
@@ -265,7 +276,7 @@ export const getConsolidationOutcomes = (
         };
       }
 
-      const combinedBalance = target.effectiveBalance + movedBalance;
+      const combinedBalance = roundToGwei(target.balance + movedBalance);
       const registeredThreshold = hasValidThreshold
         ? Number(targetDraft.sweepThreshold.trim())
         : getDefaultSweepThreshold(target.credentials);
@@ -288,7 +299,7 @@ export const getConsolidationOutcomes = (
           registeredThreshold === getDefaultSweepThreshold(target.credentials),
         isRaisedThreshold: sweepThreshold > registeredThreshold,
         keptBalance,
-        sweptBalance: combinedBalance - keptBalance,
+        sweptBalance: roundToGwei(combinedBalance - keptBalance),
         exceedsMaxEffectiveBalance:
           combinedBalance > PQ_MAX_EFFECTIVE_BALANCE_ETH,
       };

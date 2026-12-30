@@ -9,14 +9,17 @@ const writeText = vi.fn(async () => {});
 let container: HTMLDivElement;
 let root: Root;
 
-const renderAndClick = async (text: string) => {
-  await act(async () =>
+const render = (text: string) =>
+  act(async () =>
     root.render(
       <CopyToClipboard text={text}>
         <span>Copy</span>
       </CopyToClipboard>,
     ),
   );
+
+const renderAndClick = async (text: string) => {
+  await render(text);
   await act(async () => container.querySelector("span")!.click());
 };
 
@@ -45,4 +48,14 @@ it("leaves the clipboard alone when there is no text", async () => {
   await renderAndClick("");
   expect(writeText).not.toHaveBeenCalled();
   expect(container.textContent).not.toContain("Copied Successfully");
+});
+
+it("keeps the success message on the button when the text empties", async () => {
+  await renderAndClick("0xabc");
+  await render("");
+  expect(container.textContent).toContain("Copied Successfully");
+  expect(container.firstElementChild!.classList).toContain("relative");
+  expect(container.firstElementChild!.classList).not.toContain(
+    "cursor-pointer",
+  );
 });

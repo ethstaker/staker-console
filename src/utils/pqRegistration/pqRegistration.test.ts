@@ -297,18 +297,21 @@ describe("getConsolidationOutcomes", () => {
     {
       pubkey: source,
       index: "1",
+      balance: 2048,
       effectiveBalance: 2048,
       credentials: Credentials.compounding,
     },
     {
       pubkey: target,
       index: "2",
+      balance: 2048,
       effectiveBalance: 2048,
       credentials: Credentials.compounding,
     },
     {
       pubkey: third,
       index: "3",
+      balance: 32,
       effectiveBalance: 32,
       credentials: Credentials.execution,
     },
@@ -368,8 +371,62 @@ describe("getConsolidationOutcomes", () => {
     });
   });
 
+  it("uses actual balances for amounts and the effective balance for the threshold", () => {
+    const actual = validators.map((v) => ({
+      ...v,
+      balance: v.effectiveBalance + 0.41,
+    }));
+    const [outcome] = getConsolidationOutcomes(actual, [
+      consolidate(third, target),
+      { ...createDraft(target), option: "sweep", sweepThreshold: "64" },
+    ]);
+    expect(outcome).toMatchObject({
+      movedBalance: 32.41,
+      combinedBalance: 2080.82,
+      sweepThreshold: 2048,
+      keptBalance: 2048,
+      sweptBalance: 32.82,
+    });
+  });
+
+  it("sweeps the rewards of 255 validators that fill a target to 8192 ETH", () => {
+    const sources = Array.from({ length: 255 }, (_, i) => ({
+      pubkey: "0x" + i.toString(16).padStart(96, "0"),
+      index: String(i + 10),
+      balance: 32.01,
+      effectiveBalance: 32,
+      credentials: Credentials.execution,
+    }));
+    const [outcome] = getConsolidationOutcomes(
+      [
+        ...sources,
+        {
+          pubkey: target,
+          index: "2",
+          balance: 32.01,
+          effectiveBalance: 32,
+          credentials: Credentials.execution,
+        },
+      ],
+      [
+        ...sources.map((v) => consolidate(v.pubkey, target)),
+        { ...createDraft(target), option: "sweep", sweepThreshold: "8192" },
+      ],
+    );
+    expect(outcome).toMatchObject({
+      combinedBalance: 8194.56,
+      keptBalance: 8192,
+      sweptBalance: 2.56,
+      exceedsMaxEffectiveBalance: true,
+    });
+  });
+
   it("flags combined balances above 8192 ETH", () => {
-    const heavy = validators.map((v) => ({ ...v, effectiveBalance: 4096 }));
+    const heavy = validators.map((v) => ({
+      ...v,
+      balance: 4096,
+      effectiveBalance: 4096,
+    }));
     const [outcome] = getConsolidationOutcomes(heavy, [
       consolidate(source, target),
       consolidate(third, target),
@@ -392,6 +449,7 @@ describe("getConsolidationOutcomes", () => {
         {
           pubkey: external,
           index: "9",
+          balance: 7000,
           effectiveBalance: 7000,
           credentials: Credentials.compounding,
         },

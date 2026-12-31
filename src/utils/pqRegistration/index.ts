@@ -44,6 +44,13 @@ export type PqValidatorBalance = {
   balance: number;
   effectiveBalance: number;
   credentials?: Credentials;
+  status?: ValidatorStatus;
+};
+
+export type PqConsolidationRisk = {
+  sourcePubkey: string;
+  sourceIndex?: string;
+  warnings: string[];
 };
 
 export type PqConsolidationOutcome = {
@@ -139,18 +146,18 @@ const PQ_NOT_YET_ACTIVE_STATUSES = [
   ValidatorStatus.unknown,
 ];
 
-export const isNotYetActive = ({ status }: Pick<Validator, "status">) =>
-  PQ_NOT_YET_ACTIVE_STATUSES.includes(status);
+export const isNotYetActive = ({ status }: { status?: ValidatorStatus }) =>
+  !!status && PQ_NOT_YET_ACTIVE_STATUSES.includes(status);
 
 export const getConsolidationSourceWarning = (
   status?: ValidatorStatus,
 ): string | undefined =>
-  status && isNotYetActive({ status })
+  isNotYetActive({ status })
     ? "This validator is not active yet. If it is still not active at the Izar fork, this consolidation will be ignored and the validator will be exited."
     : undefined;
 
 export const getConsolidationTargetWarnings = (
-  target: Validator,
+  target: Pick<PqValidatorBalance, "index" | "status">,
   {
     isExternal,
     isRegistering,
@@ -305,6 +312,43 @@ export const getConsolidationOutcomes = (
       };
     },
   );
+};
+
+export const getConsolidationRisks = (
+  validators: PqValidatorBalance[],
+  drafts: PqEntryDraft[],
+  externalTargets: PqValidatorBalance[] = [],
+): PqConsolidationRisk[] => {
+  const ownByPubkey = new Map(
+    validators.map((v) => [v.pubkey.toLowerCase(), v]),
+  );
+  const externalByPubkey = new Map(
+    externalTargets.map((v) => [v.pubkey.toLowerCase(), v]),
+  );
+
+  return drafts
+    .filter((d) => d.option === "consolidate")
+    .map((d) => {
+      const source = ownByPubkey.get(d.pubkey.toLowerCase());
+      const targetPubkey = d.consolidationTarget.trim().toLowerCase();
+      const ownTarget = ownByPubkey.get(targetPubkey);
+      const target = ownTarget ?? externalByPubkey.get(targetPubkey);
+      const sourceWarning = getConsolidationSourceWarning(source?.status);
+      return {
+        sourcePubkey: d.pubkey,
+        sourceIndex: source?.index,
+        warnings: [
+          ...(sourceWarning ? [sourceWarning] : []),
+          ...(target
+            ? getConsolidationTargetWarnings(target, {
+                isExternal: !ownTarget,
+                isRegistering: true,
+              })
+            : []),
+        ],
+      };
+    })
+    .filter((risk) => risk.warnings.length > 0);
 };
 
 export const validateEffectiveBalance = (

@@ -14,6 +14,7 @@ import {
   isNotYetActive,
 } from "@/utils/pqRegistration";
 
+import { WarnedField } from "./WarnedField";
 import { WarningTooltip } from "./WarningTooltip";
 
 interface PqConsolidationTargetSelectParams {
@@ -132,91 +133,89 @@ export const PqConsolidationTargetSelect = ({
     : "No eligible validators available; paste a public key to search";
 
   return (
-    <Autocomplete
-      size="small"
-      options={options}
-      value={selected}
-      inputValue={inputValue}
-      onInputChange={(_, next, reason) => {
-        if (
-          reason === "reset" &&
-          selectedKey === previousSelectedKeyRef.current
-        ) {
-          return;
+    <WarnedField warning={warnings.join(" ")}>
+      <Autocomplete
+        size="small"
+        options={options}
+        value={selected}
+        inputValue={inputValue}
+        onInputChange={(_, next, reason) => {
+          if (
+            reason === "reset" &&
+            selectedKey === previousSelectedKeyRef.current
+          ) {
+            return;
+          }
+          setInputValue(next);
+        }}
+        onChange={(_, next) => onChange(next?.pubkey ?? "")}
+        isOptionEqualToValue={(a, b) =>
+          a.pubkey.toLowerCase() === b.pubkey.toLowerCase()
         }
-        setInputValue(next);
-      }}
-      onChange={(_, next) => onChange(next?.pubkey ?? "")}
-      isOptionEqualToValue={(a, b) =>
-        a.pubkey.toLowerCase() === b.pubkey.toLowerCase()
-      }
-      getOptionLabel={getLabel}
-      getOptionDisabled={(v) =>
-        !!getConsolidationTargetIssue(sourcePubkey, v) || !!getBlockedReason(v)
-      }
-      filterOptions={(list, { inputValue: query }) => {
-        const q = query.trim().toLowerCase();
-        if (!q || (selected && query === getLabel(selected))) {
-          return list;
+        getOptionLabel={getLabel}
+        getOptionDisabled={(v) =>
+          !!getConsolidationTargetIssue(sourcePubkey, v) ||
+          !!getBlockedReason(v)
         }
-        return list.filter(
-          (v) => v.pubkey.toLowerCase().includes(q) || v.index.includes(q),
-        );
-      }}
-      noOptionsText={noOptionsText}
-      loading={isSearching}
-      renderOption={(props, v) => {
-        const { key, ...rest } = props;
-        const issue = getConsolidationTargetIssue(sourcePubkey, v);
-        const blockedReason = getBlockedReason(v);
-        return (
-          <li key={key} {...rest}>
-            <Box className="flex w-full items-center justify-between gap-3">
-              <Box className="min-w-0">
-                <Box className="flex items-center gap-2">
-                  <Typography className="text-sm font-semibold">
-                    {v.index}
-                  </Typography>
-                  <CredentialsTag credentials={v.credentials} />
-                  {blockedReason && <WarningTooltip reason={blockedReason} />}
-                  {isExternal(v) && (
-                    <Typography className="flex items-center gap-1 text-xs text-warning">
-                      <Warning fontSize="inherit" /> External
+        filterOptions={(list, { inputValue: query }) => {
+          const q = query.trim().toLowerCase();
+          if (!q || (selected && query === getLabel(selected))) {
+            return list;
+          }
+          return list.filter(
+            (v) => v.pubkey.toLowerCase().includes(q) || v.index.includes(q),
+          );
+        }}
+        noOptionsText={noOptionsText}
+        loading={isSearching}
+        renderOption={(props, v) => {
+          const { key, ...rest } = props;
+          const issue = getConsolidationTargetIssue(sourcePubkey, v);
+          const blockedReason = getBlockedReason(v);
+          return (
+            <li key={key} {...rest}>
+              <Box className="flex w-full items-center justify-between gap-3">
+                <Box className="min-w-0">
+                  <Box className="flex items-center gap-2">
+                    <Typography className="text-sm font-semibold">
+                      {v.index}
                     </Typography>
-                  )}
-                  {isNotYetActive(v) && (
-                    <Typography className="flex items-center gap-1 text-xs text-warning">
-                      <Warning fontSize="inherit" /> Not active yet
+                    <CredentialsTag credentials={v.credentials} />
+                    {blockedReason && <WarningTooltip reason={blockedReason} />}
+                    {isExternal(v) && (
+                      <Typography className="flex items-center gap-1 text-xs text-warning">
+                        <Warning fontSize="inherit" /> External
+                      </Typography>
+                    )}
+                    {isNotYetActive(v) && (
+                      <Typography className="flex items-center gap-1 text-xs text-warning">
+                        <Warning fontSize="inherit" /> Not active yet
+                      </Typography>
+                    )}
+                  </Box>
+                  <Typography className="font-mono text-xs text-secondaryText">
+                    {shorten(v.pubkey)}
+                  </Typography>
+                  {issue && (
+                    <Typography className="text-xs text-error">
+                      {issue}
                     </Typography>
                   )}
                 </Box>
-                <Typography className="font-mono text-xs text-secondaryText">
-                  {shorten(v.pubkey)}
+                <Typography className="whitespace-nowrap text-xs text-secondaryText">
+                  {v.totalBalance.toFixed(4)} ETH
                 </Typography>
-                {issue && (
-                  <Typography className="text-xs text-error">
-                    {issue}
-                  </Typography>
-                )}
               </Box>
-              <Typography className="whitespace-nowrap text-xs text-secondaryText">
-                {v.totalBalance.toFixed(4)} ETH
-              </Typography>
-            </Box>
-          </li>
-        );
-      }}
-      renderInput={(params) => (
-        <CustomTextField
-          {...params}
-          placeholder="Select or paste a public key"
-          helperText={warnings.join(" ")}
-          slotProps={{
-            ...params.slotProps,
-            formHelperText: { className: "text-warning" },
-          }}
-        />
-      )}
-    />
+            </li>
+          );
+        }}
+        renderInput={(params) => (
+          <CustomTextField
+            {...params}
+            placeholder="Select or paste a public key"
+          />
+        )}
+      />
+    </WarnedField>
   );
 };

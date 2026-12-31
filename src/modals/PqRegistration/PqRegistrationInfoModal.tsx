@@ -239,11 +239,11 @@ export const PqRegistrationInfoModal: React.FC<
                   <Bullet label="0x00 validators">
                     These cannot register. They have no withdrawal address, so
                     they cannot be found from your wallet and are not listed
-                    here. Change them to 0x01 credentials before the fork, then
-                    register them. If they still have 0x00 credentials at the
-                    fork, they are exited and their balance is locked.
-                    Credentials cannot be changed after the fork, so the balance
-                    cannot be withdrawn.
+                    here. If you have 0x00 validators, change them to 0x01
+                    credentials before the fork, then register them. If they
+                    still have 0x00 credentials at the fork, they are exited and
+                    their balance is locked. Credentials cannot be changed after
+                    the fork, so the balance cannot be withdrawn.
                   </Bullet>
                 </InfoBox>
               </Box>

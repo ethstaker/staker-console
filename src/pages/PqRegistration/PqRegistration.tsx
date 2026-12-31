@@ -191,11 +191,18 @@ const PqRegistration = ({ role }: PqRegistrationParams) => {
         )
       : undefined;
 
+    const row = selectableRows.find((r) => r.pubkey === pubkey);
+
     setDrafts((prev) => {
-      if (!prev[pubkey]) {
+      const current =
+        prev[pubkey] ??
+        (row && update.option
+          ? createDraft(pubkey, row.credentials)
+          : undefined);
+      if (!current) {
         return prev;
       }
-      const next = { ...prev, [pubkey]: { ...prev[pubkey], ...update } };
+      const next = { ...prev, [pubkey]: { ...current, ...update } };
       if (target && !next[target.pubkey]) {
         next[target.pubkey] = createDraft(target.pubkey, target.credentials);
       }
@@ -252,21 +259,13 @@ const PqRegistration = ({ role }: PqRegistrationParams) => {
             " and a sweep threshold or a consolidation target for each"}
           . No keys are generated here.
         </Typography>
-        <InfoBox type="warning" title="Draft specification">
-          EIP-8483 is still a draft. Field names, limits, and fees may change
-          before it is finalized. Registration must later be submitted from the{" "}
-          {role === "validator"
-            ? "withdrawal address of each validator"
-            : "execution address of each builder"}
-          .
-        </InfoBox>
         {role === "validator" && (
           <Box className="mt-6">
             <InfoBox type="warning" title="0x00 credentials">
               Validators with 0x00 credentials cannot be found from your wallet
-              address, so they are not listed here. Change them to 0x01
-              credentials before the Izar fork, or their balance will be locked.
-              See the{" "}
+              address, so they are not listed here. If you have any, update
+              their credentials to 0x01 before the Izar fork, or their balances
+              will be locked. See the{" "}
               <Link
                 href="https://docs.ethstaker.org/tutorials/updating-withdrawal-credentials/"
                 target="_blank"

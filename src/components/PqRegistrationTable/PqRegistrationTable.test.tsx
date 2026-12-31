@@ -110,6 +110,66 @@ describe("PqRegistrationTable header checkbox", () => {
   });
 });
 
+describe("PqRegistrationTable option dropdown", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const onChange = vi.fn();
+
+  const dropdowns = () => [
+    ...container.querySelectorAll<HTMLElement>("tbody [role=combobox]"),
+  ];
+
+  beforeEach(async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    onChange.mockReset();
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () =>
+      root.render(
+        <PqRegistrationTable
+          role="validator"
+          rows={rows}
+          ownValidators={[]}
+          drafts={{}}
+          onToggle={vi.fn()}
+          onToggleAll={vi.fn()}
+          onChange={onChange}
+        />,
+      ),
+    );
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it("lets an unselected validator pick an option", async () => {
+    await act(async () => {
+      dropdowns()[0].dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true, button: 0 }),
+      );
+    });
+    const option = [
+      ...document.querySelectorAll<HTMLElement>("[role=option]"),
+    ].find((el) => el.textContent === "Consolidate")!;
+    await act(async () => option.click());
+    expect(onChange).toHaveBeenCalledWith(pubkey("a1"), {
+      option: "consolidate",
+    });
+  });
+
+  it("stays disabled for a validator that cannot register", () => {
+    expect(dropdowns().map((el) => el.getAttribute("aria-disabled"))).toEqual([
+      null,
+      null,
+      "true",
+    ]);
+  });
+});
+
 describe("PqRegistrationTable public key links", () => {
   let container: HTMLDivElement;
   let root: Root;

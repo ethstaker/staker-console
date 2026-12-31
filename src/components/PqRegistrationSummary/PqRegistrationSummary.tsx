@@ -21,6 +21,7 @@ import { WarningTooltip } from "@/components/PqRegistrationTable";
 import { validatorQueryOptions } from "@/hooks/useValidator";
 import {
   getConsolidationOutcomes,
+  getConsolidationRisks,
   getConsolidationSourcesByTarget,
   PQ_MAX_EFFECTIVE_BALANCE_ETH,
   PqEntryDraft,
@@ -76,6 +77,7 @@ export const PqRegistrationSummary = ({
           balance: v.totalBalance,
           effectiveBalance: v.effectiveBalance,
           credentials: v.credentials,
+          status: v.status,
         })),
   });
 
@@ -84,9 +86,14 @@ export const PqRegistrationSummary = ({
     [validators, drafts, externalTargets],
   );
 
+  const risks = useMemo(
+    () => getConsolidationRisks(validators, drafts, externalTargets),
+    [validators, drafts, externalTargets],
+  );
+
   const exitedCount = outcomes.reduce((t, o) => t + o.sourceCount, 0);
 
-  if (unregistered.count === 0 && outcomes.length === 0) {
+  if (unregistered.count === 0 && outcomes.length === 0 && risks.length === 0) {
     return null;
   }
 
@@ -102,6 +109,19 @@ export const PqRegistrationSummary = ({
           fork, and {unregistered.count === 1 ? "its" : "their"} balance will be
           swept to {unregistered.count === 1 ? "its" : "their"} withdrawal
           address.
+        </InfoBox>
+      )}
+
+      {risks.length > 0 && (
+        <InfoBox type="warning" title="Consolidations at risk">
+          {risks.map((risk) => (
+            <span key={risk.sourcePubkey} className="mt-2 block">
+              <strong>
+                Validator {risk.sourceIndex ?? shorten(risk.sourcePubkey)}:
+              </strong>{" "}
+              {risk.warnings.join(" ")}
+            </span>
+          ))}
         </InfoBox>
       )}
 

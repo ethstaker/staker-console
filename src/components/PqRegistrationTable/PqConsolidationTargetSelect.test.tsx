@@ -70,6 +70,11 @@ const render = (
     ),
   );
 
+const warningText = () =>
+  [...container.querySelectorAll("span[aria-label]")]
+    .map((el) => el.getAttribute("aria-label"))
+    .join(" ");
+
 const input = () => container.querySelector("input")!;
 
 const type = (value: string) =>
@@ -137,12 +142,12 @@ it("restores the selected target on blur", async () => {
 
 it("warns when the consolidating validator is not active yet", async () => {
   const warning = "This validator is not active yet.";
-  expect(container.textContent).not.toContain(warning);
+  expect(warningText()).not.toContain(warning);
 
   await render(32, ValidatorStatus.pending_queued);
-  expect(container.textContent).toContain(warning);
-  expect(container.textContent).toContain("Validator 111 is not registering");
+  expect(warningText()).toContain(warning);
+  expect(warningText()).toContain("Validator 111 is not registering");
 
   await act(async () => setTarget(""));
-  expect(container.textContent).toContain(warning);
+  expect(warningText()).toContain(warning);
 });

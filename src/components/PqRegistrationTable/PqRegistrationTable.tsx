@@ -36,6 +36,7 @@ import {
 } from "@/utils/pqRegistration";
 
 import { PqConsolidationTargetSelect } from "./PqConsolidationTargetSelect";
+import { WarnedField } from "./WarnedField";
 import { WarningTooltip } from "./WarningTooltip";
 
 export type PqRegistrationRow = {
@@ -61,8 +62,8 @@ interface PqRegistrationTableParams {
 }
 
 const optionLabels: Record<PqOption, string> = {
-  sweep: "Sweep threshold",
-  consolidate: "Consolidate into",
+  sweep: "Register",
+  consolidate: "Consolidate",
 };
 
 export const PqRegistrationTable = ({
@@ -151,23 +152,26 @@ export const PqRegistrationTable = ({
       );
 
       return (
-        <CustomTextField
-          size="small"
-          fullWidth
-          placeholder="Threshold in ETH"
-          value={draft.sweepThreshold}
-          onChange={(e) =>
-            onChange(row.pubkey, { sweepThreshold: e.target.value })
-          }
-          error={!!error}
-          helperText={error ?? warning}
-          slotProps={{
-            htmlInput: { inputMode: "numeric" },
-            formHelperText: {
-              className: error ? undefined : "text-warning",
-            },
-          }}
-        />
+        <WarnedField warning={warning}>
+          <CustomTextField
+            size="small"
+            fullWidth
+            placeholder="Threshold in ETH"
+            value={draft.sweepThreshold}
+            onChange={(e) =>
+              onChange(row.pubkey, { sweepThreshold: e.target.value })
+            }
+            error={!!error}
+            helperText={error}
+            slotProps={{
+              htmlInput: { inputMode: "numeric" },
+              formHelperText: {
+                className:
+                  "absolute left-0 top-full m-0 mt-0.5 whitespace-nowrap leading-[14px]",
+              },
+            }}
+          />
+        </WarnedField>
       );
     }
 
@@ -234,8 +238,8 @@ export const PqRegistrationTable = ({
                   <CustomTableHeaderCell className="w-48">
                     Option
                   </CustomTableHeaderCell>
-                  <CustomTableHeaderCell className="min-w-80">
-                    Value
+                  <CustomTableHeaderCell className="min-w-96">
+                    Threshold/Validator
                   </CustomTableHeaderCell>
                 </>
               )}
@@ -311,8 +315,19 @@ export const PqRegistrationTable = ({
                           select
                           size="small"
                           fullWidth
-                          disabled={!isSelected}
+                          disabled={!!effectiveBalanceError}
                           value={draft?.option ?? ""}
+                          slotProps={{
+                            select: {
+                              displayEmpty: true,
+                              renderValue: (value) =>
+                                optionLabels[value as PqOption] ?? (
+                                  <span className="text-secondaryText">
+                                    Select option
+                                  </span>
+                                ),
+                            },
+                          }}
                           onChange={(e) =>
                             onChange(row.pubkey, {
                               option: e.target.value as PqOption,

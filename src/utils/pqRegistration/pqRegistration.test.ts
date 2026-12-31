@@ -7,6 +7,7 @@ import {
   createDraft,
   getConsolidationSourcesByTarget,
   getConsolidationOutcomes,
+  getConsolidationRisks,
   getConsolidationTargetIssue,
   getConsolidationTargetWarnings,
   getDefaultSweepThreshold,
@@ -130,6 +131,65 @@ describe("getConsolidationTargetWarnings", () => {
         { isExternal: true, isRegistering: false },
       ),
     ).toHaveLength(2);
+  });
+});
+
+describe("getConsolidationRisks", () => {
+  const validator = (
+    pubkey: string,
+    index: string,
+    status: ValidatorStatus,
+  ) => ({
+    pubkey,
+    index,
+    balance: 32,
+    effectiveBalance: 32,
+    status,
+  });
+  const active = ValidatorStatus.active_ongoing;
+  const pending = ValidatorStatus.pending_queued;
+  const draft = {
+    ...createDraft(source),
+    option: "consolidate" as const,
+    consolidationTarget: target,
+  };
+
+  it("leaves out an active target that is not registering in this file", () => {
+    expect(
+      getConsolidationRisks(
+        [validator(source, "1", active), validator(target, "2", active)],
+        [draft],
+      ),
+    ).toEqual([]);
+  });
+
+  it("reports a source and a target that are not active yet", () => {
+    const [risk] = getConsolidationRisks(
+      [validator(source, "1", pending), validator(target, "2", pending)],
+      [draft],
+    );
+    expect(risk.sourceIndex).toBe("1");
+    expect(risk.warnings).toHaveLength(2);
+  });
+
+  it("reports an external target", () => {
+    const [risk] = getConsolidationRisks(
+      [validator(source, "1", active)],
+      [draft],
+      [validator(target, "2", active)],
+    );
+    expect(risk.warnings).toEqual([
+      expect.stringMatching(/must be registered by its owner/),
+    ]);
+  });
+
+  it("ignores validators that are not consolidating", () => {
+    expect(
+      getConsolidationRisks(
+        [validator(source, "1", pending)],
+        [createDraft(source)],
+      ),
+    ).toEqual([]);
   });
 });
 

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useChainId } from "wagmi";
 
 import { getApiBaseURL } from "@/config/networks";
@@ -32,15 +32,8 @@ const apiFetch = async (
   }
 };
 
-export const useValidator = (pubkey: string) => {
-  const chainId = useChainId();
-  const queryClient = useQueryClient();
-
-  const query = useQuery<
-    ValidatorResponse | null,
-    Error,
-    Validator | undefined
-  >({
+export const validatorQueryOptions = (pubkey: string, chainId: number) =>
+  queryOptions<ValidatorResponse | null, Error, Validator | undefined>({
     queryKey: [pubkey, chainId],
     queryFn: () => apiFetch(pubkey, chainId),
     enabled: !!pubkey && !!chainId,
@@ -48,6 +41,12 @@ export const useValidator = (pubkey: string) => {
     staleTime: 5 * 60 * 1000,
     select: convertValidatorResponse,
   });
+
+export const useValidator = (pubkey: string) => {
+  const chainId = useChainId();
+  const queryClient = useQueryClient();
+
+  const query = useQuery(validatorQueryOptions(pubkey, chainId));
 
   const clearData = () => {
     queryClient.removeQueries({ queryKey: [pubkey, chainId] });

@@ -7,6 +7,7 @@ import { DashboardValidatorsTable } from "@/components/DashboardValidatorsTable"
 import { Meta } from "@/components/Meta";
 import { MetricCard } from "@/components/MetricCard";
 import { PendingBalanceCard } from "@/components/PendingBalanceCard";
+import { PqRegistrationNotice } from "@/components/PqRegistrationNotice";
 import { useValidators } from "@/hooks/useValidators";
 
 const Dashboard: React.FC = () => {
@@ -24,6 +25,9 @@ const Dashboard: React.FC = () => {
             <Typography variant="h4" className="font-bold text-white">
               Dashboard
             </Typography>
+          </Box>
+          <Box className="mb-6">
+            <PqRegistrationNotice role="validator" />
           </Box>
           <Box className="mb-8 flex flex-row gap-6">
             <Box className="flex-1">

@@ -8,10 +8,10 @@ interface CopyToClipboardProps {
 
 export const CopyToClipboard = ({ children, text }: CopyToClipboardProps) => {
   const [copySuccessful, setCopySuccessful] = useState<boolean>(false);
-  const isSupported = !!navigator?.clipboard;
+  const canCopy = !!navigator?.clipboard && !!text;
 
   const handleCopy = useCallback(async () => {
-    if (!isSupported) {
+    if (!canCopy) {
       return;
     }
 
@@ -23,11 +23,11 @@ export const CopyToClipboard = ({ children, text }: CopyToClipboardProps) => {
     } catch (e) {
       console.error("Failed to copy: ", e);
     }
-  }, [text, isSupported]);
+  }, [text, canCopy]);
 
   return (
     <Box
-      className={isSupported && "cursor-pointer relative"}
+      className={canCopy ? "relative cursor-pointer" : "relative"}
       onClick={handleCopy}
     >
       {children}

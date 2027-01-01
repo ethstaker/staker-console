@@ -3,6 +3,7 @@ import React from "react";
 
 import { ExplorerLink } from "@/components/ExplorerLink";
 import { TransactionState } from "@/types";
+import { getSafeWaitingMessage } from "@/utils/safe";
 
 interface BuilderDepositDetailProps {
   children?: React.ReactNode;
@@ -13,6 +14,7 @@ interface BuilderDepositDetailProps {
   txChainId?: number;
   onSkip: () => void;
   pubkey: string;
+  safeThreshold?: number;
   state: TransactionState;
   txHash?: `0x${string}`;
 }
@@ -25,6 +27,7 @@ export const BuilderDepositDetail = ({
   onRetry,
   onSkip,
   pubkey,
+  safeThreshold,
   state,
   txChainId,
   txHash,
@@ -46,6 +49,12 @@ export const BuilderDepositDetail = ({
         Builder Deposit ({contractAddress})
       </Typography>
     </Box>
+
+    {state === TransactionState.confirming && safeThreshold !== undefined && (
+      <Typography className="mt-4 text-sm text-white">
+        {getSafeWaitingMessage(safeThreshold)}
+      </Typography>
+    )}
 
     {txHash && (
       <Box className="mt-4">

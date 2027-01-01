@@ -4,8 +4,10 @@ import clsx from "clsx";
 import { ExplorerLink } from "@/components/ExplorerLink";
 import { QueueFeeWarning } from "@/components/QueueWarning";
 import { BatchBundleView } from "@/hooks/useBatchRequest";
+import { useSafeThreshold } from "@/hooks/useSafeThreshold";
 import { FinalReceiptError, QueueType, TransactionState } from "@/types";
 import { formatFee } from "@/utils/queue";
+import { getSafeWaitingMessage } from "@/utils/safe";
 
 interface BatchTransactionDetailProps {
   bundle: BatchBundleView;
@@ -53,6 +55,7 @@ export const BatchTransactionDetail = ({
   queueType,
   type,
 }: BatchTransactionDetailProps) => {
+  const safeThreshold = useSafeThreshold();
   const validCount =
     bundle.rejectedRequests.length > 0
       ? bundle.requests.length - bundle.rejectedRequests.length
@@ -80,11 +83,15 @@ export const BatchTransactionDetail = ({
         <Box>
           <Typography className="text-xs text-secondaryText">Status</Typography>
           <Typography className="text-sm text-white">
-            {bundle.state === TransactionState.skip && bundle.txHash
-              ? "Skipped after a failed transaction."
-              : bundle.state === TransactionState.skip && bundle.canCheckStatus
-                ? "Skipped after submission. Check your wallet for confirmation."
-                : STATUS_TEXT[bundle.state]}
+            {bundle.state === TransactionState.confirming &&
+            safeThreshold !== undefined
+              ? getSafeWaitingMessage(safeThreshold)
+              : bundle.state === TransactionState.skip && bundle.txHash
+                ? "Skipped after a failed transaction."
+                : bundle.state === TransactionState.skip &&
+                    bundle.canCheckStatus
+                  ? "Skipped after submission. Check your wallet for confirmation."
+                  : STATUS_TEXT[bundle.state]}
           </Typography>
           {bundle.state === TransactionState.confirming && (
             <Link

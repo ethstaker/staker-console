@@ -21,6 +21,7 @@ import {
 } from "@/modals/ProgressModal";
 import { DepositData, TopUpEntry } from "@/types";
 import { constructDataRoot } from "@/utils/deposit";
+import { getSafeWaitingMessage } from "@/utils/safe";
 
 interface TopUpProgressModalProps {
   entries: TopUpEntry[];
@@ -45,6 +46,7 @@ export const TopUpProgressModal: React.FC<TopUpProgressModalProps> = ({
     offlineError,
     reset,
     sendError,
+    safeThreshold,
     txChainId,
     txHash,
   } = useDeposit();
@@ -181,15 +183,23 @@ export const TopUpProgressModal: React.FC<TopUpProgressModalProps> = ({
                 isSigning={isPendingSignature}
                 onRetry={retryTransaction}
                 signingError={sendError}
-                signedMessage="Successfully signed and submitted the transaction"
+                signedMessage={
+                  safeThreshold === undefined
+                    ? "Successfully signed and submitted the transaction"
+                    : "Sent to your Safe"
+                }
                 signingMessage="Signing transaction with your wallet"
               />
 
               <ProgressModalConfirming
                 confirmationError={confirmError}
                 confirmedMessage="Transaction confirmed"
-                confirmingMessage="Waiting for transaction confirmation"
-                hash={txHash}
+                confirmingMessage={
+                  safeThreshold === undefined
+                    ? "Waiting for transaction confirmation"
+                    : getSafeWaitingMessage(safeThreshold)
+                }
+                hash={safeThreshold === undefined ? txHash : undefined}
                 isWaiting={isPendingSignature || !!sendError}
                 onCheckStatus={checkStatus}
                 success={isConfirmed}

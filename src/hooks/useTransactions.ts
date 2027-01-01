@@ -13,6 +13,7 @@ interface useTransactionsParams<T extends Transaction> {
   queueError?: Error;
   confirmError: Error | null;
   sendError: SendTransactionErrorType | null;
+  safeThreshold?: number;
   txHash?: `0x${string}`;
   reset: () => void;
   setExpandedValidator: (index: number | null) => void;
@@ -29,6 +30,7 @@ export const useTransactions = <T extends Transaction>({
   queueError,
   confirmError,
   sendError,
+  safeThreshold,
   txHash,
   txChainId,
   reset,
@@ -113,7 +115,9 @@ export const useTransactions = <T extends Transaction>({
           return {
             ...tx,
             state: newState,
-            txHash: txHash ?? tx.txHash,
+            safeThreshold,
+            txHash:
+              safeThreshold === undefined ? (txHash ?? tx.txHash) : undefined,
             txChainId: txChainId ?? tx.txChainId,
             isSubmitted:
               !(confirmError instanceof FinalReceiptError) &&
@@ -133,6 +137,7 @@ export const useTransactions = <T extends Transaction>({
     queueError,
     sendError,
     confirmError,
+    safeThreshold,
     txHash,
     txChainId,
     hasStartedTransaction,

@@ -19,6 +19,7 @@ import {
   ProgressModalSuccess,
 } from "@/modals/ProgressModal";
 import { DepositData } from "@/types";
+import { getSafeWaitingMessage } from "@/utils/safe";
 
 interface DepositProgressModalProps {
   depositData: DepositData[];
@@ -44,6 +45,7 @@ export const DepositProgressModal: React.FC<DepositProgressModalProps> = ({
     offlineError,
     reset,
     sendError,
+    safeThreshold,
     txChainId,
     txHash,
   } = useDeposit();
@@ -208,15 +210,23 @@ export const DepositProgressModal: React.FC<DepositProgressModalProps> = ({
                 isSigning={isPendingSignature}
                 onRetry={retryTransaction}
                 signingError={sendError}
-                signedMessage="Successfully signed and submitted the transaction"
+                signedMessage={
+                  safeThreshold === undefined
+                    ? "Successfully signed and submitted the transaction"
+                    : "Sent to your Safe"
+                }
                 signingMessage="Signing transaction with your wallet"
               />
 
               <ProgressModalConfirming
                 confirmationError={confirmError}
                 confirmedMessage="Transaction confirmed"
-                confirmingMessage="Waiting for transaction confirmation"
-                hash={txHash}
+                confirmingMessage={
+                  safeThreshold === undefined
+                    ? "Waiting for transaction confirmation"
+                    : getSafeWaitingMessage(safeThreshold)
+                }
+                hash={safeThreshold === undefined ? txHash : undefined}
                 isWaiting={isPendingSignature || !!sendError}
                 onCheckStatus={checkStatus}
                 success={isConfirmed}

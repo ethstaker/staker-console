@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { useChainId, useConnections, useSendTransaction } from "wagmi";
 
-import { useReceipt } from "@/hooks/useReceipt";
 import { OfflineTransactionDetails, SubmittedTransaction } from "@/types";
 import {
   beginUnsignedTxRequest,
@@ -15,6 +14,8 @@ import {
   getContractAddress,
   getWithdrawalQueue,
 } from "@/utils/withdraw";
+
+import { useTransactionConfirmation } from "./useTransactionConfirmation";
 
 export const useWithdraw = (maxFee: bigint) => {
   const chainId = useChainId();
@@ -38,12 +39,13 @@ export const useWithdraw = (maxFee: bigint) => {
   } = useSendTransaction();
 
   const {
-    confirmError,
     checkStatus,
-    receiptHash,
+    confirmError,
     isConfirmed,
     isPendingConfirmation,
-  } = useReceipt(submission);
+    safeThreshold,
+    txHash,
+  } = useTransactionConfirmation(submission);
 
   const sendWithdraw = async (
     pubkey: `0x${string}`,
@@ -144,8 +146,9 @@ export const useWithdraw = (maxFee: bigint) => {
     queueError,
     reset,
     sendWithdraw,
-    txHash: receiptHash,
-    txChainId: submission?.chainId,
     checkStatus,
+    safeThreshold,
+    txChainId: submission?.chainId,
+    txHash,
   };
 };

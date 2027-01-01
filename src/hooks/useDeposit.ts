@@ -22,7 +22,7 @@ import {
   UnsignedTxRequest,
 } from "@/utils/offline";
 
-import { useReceipt } from "./useReceipt";
+import { useTransactionConfirmation } from "./useTransactionConfirmation";
 
 export const useDeposit = () => {
   const chainId = useChainId();
@@ -50,12 +50,13 @@ export const useDeposit = () => {
   } = useSendTransaction();
 
   const {
-    confirmError,
     checkStatus,
-    receiptHash,
+    confirmError,
     isConfirmed,
     isPendingConfirmation,
-  } = useReceipt(submission);
+    safeThreshold,
+    txHash,
+  } = useTransactionConfirmation(submission);
 
   const buildTransaction = (depositData: DepositData[]) => {
     const calls: MulticallData[] = depositData.map((data) => ({
@@ -190,9 +191,10 @@ export const useDeposit = () => {
     offlineData,
     offlineError,
     reset,
-    txHash: receiptHash,
-    txChainId: submission?.chainId,
     checkStatus,
+    safeThreshold,
+    txChainId: submission?.chainId,
+    txHash,
     writeDeposit,
   };
 };

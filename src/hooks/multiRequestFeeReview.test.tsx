@@ -32,7 +32,11 @@ vi.mock("./useReceipt", () => ({
   }),
 }));
 
+vi.mock("./useSafeThreshold", () => ({ useSafeThreshold: () => undefined }));
+
 vi.mock("wagmi", () => ({
+  useConnection: () => ({ address: "0x01" }),
+  usePublicClient: () => ({}),
   useConnections: () => [{ connector: { id: "injected" } }],
   useChainId: () => 1,
   useSendTransaction: () => ({

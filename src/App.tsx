@@ -23,6 +23,8 @@ const protectedRoutes = [
   "/withdraw",
   "/exit",
   "/builders",
+  "/pq-registration",
+  "/builders/pq-registration",
 ];
 
 function AppContent() {

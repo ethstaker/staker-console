@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { useChainId, useConnections, useSendTransaction } from "wagmi";
 
-import { useReceipt } from "@/hooks/useReceipt";
 import { OfflineTransactionDetails, SubmittedTransaction } from "@/types";
 import {
   getContractAddress,
@@ -15,6 +14,8 @@ import {
   UnsignedTxRequest,
 } from "@/utils/offline";
 import { QueueFeeError } from "@/utils/queue";
+
+import { useTransactionConfirmation } from "./useTransactionConfirmation";
 
 export const useConsolidate = (maxFee: bigint) => {
   const chainId = useChainId();
@@ -37,12 +38,13 @@ export const useConsolidate = (maxFee: bigint) => {
   } = useSendTransaction();
 
   const {
-    confirmError,
     checkStatus,
-    receiptHash,
+    confirmError,
     isConfirmed,
     isPendingConfirmation,
-  } = useReceipt(submission);
+    safeThreshold,
+    txHash,
+  } = useTransactionConfirmation(submission);
 
   const sendConsolidate = async (
     source: `0x${string}`,
@@ -139,9 +141,10 @@ export const useConsolidate = (maxFee: bigint) => {
     offlineError,
     queueError,
     sendConsolidate,
-    txHash: receiptHash,
-    txChainId: submission?.chainId,
     checkStatus,
+    safeThreshold,
+    txChainId: submission?.chainId,
+    txHash,
     reset,
   };
 };

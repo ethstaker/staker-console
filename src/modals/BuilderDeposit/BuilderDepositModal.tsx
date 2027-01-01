@@ -586,6 +586,9 @@ export const BuilderDepositModal: React.FC<BuilderDepositModalProps> = ({
                           }
                           onSkip={() => advance(TransactionState.skip)}
                           pubkey={deposit.pubkey}
+                          safeThreshold={
+                            isActive ? request.safeThreshold : undefined
+                          }
                           state={state}
                           txChainId={
                             isActive
@@ -593,7 +596,11 @@ export const BuilderDepositModal: React.FC<BuilderDepositModalProps> = ({
                               : submissions[index]?.chainId
                           }
                           txHash={
-                            isActive ? request.txHash : submissions[index]?.hash
+                            !isActive
+                              ? submissions[index]?.hash
+                              : request.safeThreshold === undefined
+                                ? request.txHash
+                                : undefined
                           }
                         >
                           {isActive && request.feeReview !== undefined && (

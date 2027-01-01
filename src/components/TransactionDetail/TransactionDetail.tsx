@@ -2,7 +2,7 @@ import { Box, Button, Typography } from "@mui/material";
 
 import { ExplorerLink } from "@/components/ExplorerLink";
 import { FeeReview } from "@/components/FeeReview";
-import { Transaction, TransactionState } from "@/types";
+import { FinalReceiptError, Transaction, TransactionState } from "@/types";
 import { QueueFeeError } from "@/utils/queue";
 import { getSafeWaitingMessage } from "@/utils/safe";
 
@@ -25,6 +25,8 @@ export const TransactionDetail = ({
   onFeeAccepted,
   transaction,
 }: TransactionDetailParams) => {
+  const finalFailure =
+    transaction.confirmationError instanceof FinalReceiptError;
   const feeError =
     transaction.signingError instanceof QueueFeeError
       ? transaction.signingError
@@ -83,7 +85,9 @@ export const TransactionDetail = ({
             {transaction.state === TransactionState.review &&
               "Paused, the queue fee went up"}
             {transaction.state === TransactionState.error &&
-              "✗ Transaction failed"}
+              (transaction.txHash && !finalFailure
+                ? "Check transaction status"
+                : "✗ Transaction failed")}
           </Typography>
         </Box>
       </Box>
@@ -111,14 +115,15 @@ export const TransactionDetail = ({
           </Typography>
           <Typography className="break-all font-mono text-xs text-white">
             <ExplorerLink
-              hash={transaction.txHash as `0x${string}`}
+              chainId={transaction.txChainId}
+              hash={transaction.txHash}
               type="transaction"
             />
           </Typography>
         </Box>
       )}
 
-      {transaction.state === TransactionState.skip && (
+      {transaction.state === TransactionState.skip && !transaction.txHash && (
         <Box className="mt-4">
           <Button
             color="primary"
@@ -158,17 +163,19 @@ export const TransactionDetail = ({
                 Skip
               </Button>
 
-              <Button
-                color="primary"
-                size="small"
-                variant="outlined"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleRetry(transaction.validator.pubkey);
-                }}
-              >
-                Retry
-              </Button>
+              {!finalFailure && (
+                <Button
+                  color="primary"
+                  size="small"
+                  variant="outlined"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleRetry(transaction.validator.pubkey);
+                  }}
+                >
+                  {transaction.txHash ? "Check status" : "Retry"}
+                </Button>
+              )}
             </Box>
           </Box>
         )}

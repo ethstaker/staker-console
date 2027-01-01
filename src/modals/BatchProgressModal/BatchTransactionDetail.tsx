@@ -5,7 +5,7 @@ import { ExplorerLink } from "@/components/ExplorerLink";
 import { QueueFeeWarning } from "@/components/QueueWarning";
 import { BatchBundleView } from "@/hooks/useBatchRequest";
 import { useSafeThreshold } from "@/hooks/useSafeThreshold";
-import { QueueType, TransactionState } from "@/types";
+import { FinalReceiptError, QueueType, TransactionState } from "@/types";
 import { formatFee } from "@/utils/queue";
 import { getSafeWaitingMessage } from "@/utils/safe";
 
@@ -86,7 +86,12 @@ export const BatchTransactionDetail = ({
             {bundle.state === TransactionState.confirming &&
             safeThreshold !== undefined
               ? getSafeWaitingMessage(safeThreshold)
-              : STATUS_TEXT[bundle.state]}
+              : bundle.state === TransactionState.skip && bundle.txHash
+                ? "Skipped after a failed transaction."
+                : bundle.state === TransactionState.skip &&
+                    bundle.canCheckStatus
+                  ? "Skipped after submission. Check your wallet for confirmation."
+                  : STATUS_TEXT[bundle.state]}
           </Typography>
           {bundle.state === TransactionState.confirming && (
             <Link
@@ -178,26 +183,33 @@ export const BatchTransactionDetail = ({
             Transaction Hash
           </Typography>
           <Typography className="break-all font-mono text-xs text-white">
-            <ExplorerLink hash={bundle.txHash} type="transaction" />
+            <ExplorerLink
+              chainId={bundle.txChainId}
+              hash={bundle.txHash}
+              type="transaction"
+            />
           </Typography>
         </Box>
       )}
 
-      {bundle.state === TransactionState.skip && canRetrySkipped && (
-        <Box className="mt-4">
-          <Button
-            color="primary"
-            size="small"
-            variant="outlined"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRetry();
-            }}
-          >
-            Retry
-          </Button>
-        </Box>
-      )}
+      {bundle.state === TransactionState.skip &&
+        !bundle.canCheckStatus &&
+        !bundle.txHash &&
+        canRetrySkipped && (
+          <Box className="mt-4">
+            <Button
+              color="primary"
+              size="small"
+              variant="outlined"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRetry();
+              }}
+            >
+              Retry
+            </Button>
+          </Box>
+        )}
 
       {bundle.error && (
         <Box className="mt-4">
@@ -263,17 +275,19 @@ export const BatchTransactionDetail = ({
                 Skip
               </Button>
 
-              <Button
-                color="primary"
-                size="small"
-                variant="outlined"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRetry();
-                }}
-              >
-                Retry
-              </Button>
+              {!(bundle.error instanceof FinalReceiptError) && (
+                <Button
+                  color="primary"
+                  size="small"
+                  variant="outlined"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRetry();
+                  }}
+                >
+                  Retry
+                </Button>
+              )}
 
               {validCount > 0 && (
                 <Button

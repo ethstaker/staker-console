@@ -1,12 +1,17 @@
 import BigNumber from "bignumber.js";
 import { useRef, useState } from "react";
-import { useChainId, useConnections, useSendTransaction } from "wagmi";
+import { useChainId, useConnection, useSendTransaction } from "wagmi";
 
 import {
   getBuilderDepositContractAddress,
   getBuilderExitContractAddress,
 } from "@/config/networks";
-import { Builder, DepositData, OfflineTransactionDetails } from "@/types";
+import {
+  Builder,
+  DepositData,
+  OfflineTransactionDetails,
+  SubmittedTransaction,
+} from "@/types";
 import {
   generateBuilderDepositCalldata,
   generateBuilderExitCalldata,
@@ -34,12 +39,12 @@ interface BuilderRequest {
 
 export const useBuilderRequest = () => {
   const chainId = useChainId();
-  const [currentConnection] = useConnections();
+  const { address, connector } = useConnection();
   const [offlineData, setOfflineData] = useState<
     OfflineTransactionDetails | undefined
   >();
   const [offlineError, setOfflineError] = useState<Error | undefined>();
-  const [txHash, setTxHash] = useState<`0x${string}` | undefined>();
+  const [submission, setSubmission] = useState<SubmittedTransaction>();
   const [prepareError, setPrepareError] = useState<Error | undefined>();
   const [hasStarted, setHasStarted] = useState(false);
   const [feeReview, setFeeReview] = useState<{
@@ -55,21 +60,13 @@ export const useBuilderRequest = () => {
     reset: resetSendTransaction,
   } = useSendTransaction();
 
-  const {
-    receipt,
-    isSuccess: isReceiptReceived,
-    error: confirmError,
-    safeThreshold,
-    txHash: confirmedTxHash,
-  } = useTransactionConfirmation(txHash);
-
-  const isConfirmed = isReceiptReceived && receipt?.status === "success";
-  const isReverted = isReceiptReceived && receipt?.status === "reverted";
+  const { checkStatus, confirmError, isConfirmed, safeThreshold, txHash } =
+    useTransactionConfirmation(submission);
 
   const sendRequest = async (request: BuilderRequest) => {
     setOfflineData(undefined);
     setOfflineError(undefined);
-    setTxHash(undefined);
+    setSubmission(undefined);
     setPrepareError(undefined);
     setFeeReview(null);
     setHasStarted(true);
@@ -106,7 +103,7 @@ export const useBuilderRequest = () => {
       return;
     }
 
-    const isOffline = currentConnection?.connector?.id === "offline";
+    const isOffline = connector?.id === "offline";
     let unsignedTxRequest: UnsignedTxRequest | undefined;
     if (isOffline) {
       try {
@@ -122,6 +119,8 @@ export const useBuilderRequest = () => {
 
     sendTransaction(
       {
+        account: address,
+        chainId,
         to,
         value: getValue(fee),
         data,
@@ -129,7 +128,7 @@ export const useBuilderRequest = () => {
       {
         onSuccess: (hash) => {
           if (!isOffline) {
-            setTxHash(hash);
+            setSubmission({ hash, chainId, address });
           }
         },
         onError: (e) => {
@@ -210,7 +209,7 @@ export const useBuilderRequest = () => {
     setFeeReview(null);
     setOfflineData(undefined);
     setOfflineError(undefined);
-    setTxHash(undefined);
+    setSubmission(undefined);
     setPrepareError(undefined);
     setHasStarted(false);
     resetSendTransaction();
@@ -224,10 +223,9 @@ export const useBuilderRequest = () => {
     isConfirmed,
     isPendingSignature:
       hasStarted &&
-      (isPendingSignature || !txHash) &&
+      (isPendingSignature || !submission) &&
       !prepareError &&
       !feeReview,
-    isReverted,
     offlineData,
     offlineError,
     reset,
@@ -236,7 +234,9 @@ export const useBuilderRequest = () => {
     sendBuilderTopUp,
     sendError: sendError ?? (prepareError as unknown as typeof sendError),
     signAnyway,
+    checkStatus,
     safeThreshold,
-    txHash: confirmedTxHash,
+    txChainId: submission?.chainId,
+    txHash,
   };
 };

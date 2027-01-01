@@ -21,7 +21,7 @@ vi.mock("@/config/appkit", () => ({
 }));
 
 vi.mock("wagmi", () => ({
-  useConnections: () => [{ connector: { id: "injected" } }],
+  useConnection: () => ({ address: "0x01", connector: { id: "injected" } }),
   useChainId: () => 1,
   useSendTransaction: () => ({
     mutate: mocks.send,
@@ -34,10 +34,12 @@ vi.mock("wagmi", () => ({
 
 vi.mock("./useTransactionConfirmation", () => ({
   useTransactionConfirmation: () => ({
-    receipt: undefined,
-    isPending: false,
-    isSuccess: false,
-    error: null,
+    checkStatus: undefined,
+    confirmError: null,
+    isConfirmed: false,
+    isPendingConfirmation: false,
+    safeThreshold: undefined,
+    txHash: undefined,
   }),
 }));
 

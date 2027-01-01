@@ -9,7 +9,11 @@ import {
   ProgressModalConfirming,
   ProgressModalSuccess,
 } from "@/modals/ProgressModal";
-import { OfflineTransactionDetails, QueueType } from "@/types";
+import {
+  FinalReceiptError,
+  OfflineTransactionDetails,
+  QueueType,
+} from "@/types";
 import { getRequiredFee, QueueFeeError } from "@/utils/queue";
 import { getQueueByType } from "@/utils/queueType";
 
@@ -41,8 +45,15 @@ export const OfflineProgress = ({
     { newFee: bigint; signedFee: bigint } | undefined
   >();
 
-  const { confirmError, isConfirmed, reset, submitTransaction, txHash } =
-    useOfflineTransaction();
+  const {
+    checkStatus,
+    confirmError,
+    isConfirmed,
+    reset,
+    submitTransaction,
+    txChainId,
+    txHash,
+  } = useOfflineTransaction();
 
   const txDetails = useMemo(
     () => (offlineData ? JSON.stringify(offlineData.transaction, null, 2) : ""),
@@ -152,15 +163,27 @@ export const OfflineProgress = ({
           </Box>
           {txHash ? (
             <>
+              {txError &&
+                !isConfirmed &&
+                !(confirmError instanceof FinalReceiptError) && (
+                  <Typography role="alert" className="text-sm text-warning">
+                    Broadcast was not acknowledged. Check the transaction hash
+                    before trying again.
+                  </Typography>
+                )}
               <ProgressModalConfirming
                 confirmationError={confirmError}
                 confirmedMessage="Transaction confirmed"
                 confirmingMessage="Waiting for transaction confirmation"
+                hash={txHash}
+                onCheckStatus={checkStatus}
                 success={isConfirmed}
                 waitingMessage="Waiting for signature"
               />
 
-              {isConfirmed && <ProgressModalSuccess hash={txHash} />}
+              {isConfirmed && (
+                <ProgressModalSuccess chainId={txChainId} hash={txHash} />
+              )}
             </>
           ) : (
             <>

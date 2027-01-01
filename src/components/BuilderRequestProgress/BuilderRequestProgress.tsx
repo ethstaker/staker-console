@@ -1,5 +1,4 @@
 import { Box, Button, Typography } from "@mui/material";
-import { WaitForTransactionReceiptErrorType } from "@wagmi/core";
 import React from "react";
 
 import { OfflineProgress } from "@/components/OfflineProgress";
@@ -11,10 +10,6 @@ import {
   ProgressModalSuccess,
 } from "@/modals/ProgressModal";
 import { getSafeWaitingMessage } from "@/utils/safe";
-
-const REVERTED_ERROR = new Error(
-  "Transaction reverted on-chain",
-) as unknown as WaitForTransactionReceiptErrorType;
 
 interface BuilderRequestProgressProps {
   children?: React.ReactNode;
@@ -88,22 +83,24 @@ export const BuilderRequestProgress = ({
         signingMessage="Signing transaction with your wallet"
       />
       <ProgressModalConfirming
-        confirmationError={
-          request.confirmError ?? (request.isReverted ? REVERTED_ERROR : null)
-        }
+        confirmationError={request.confirmError}
         confirmedMessage="Transaction confirmed"
         confirmingMessage={
           request.safeThreshold === undefined
             ? "Waiting for transaction confirmation"
             : getSafeWaitingMessage(request.safeThreshold)
         }
+        hash={request.safeThreshold === undefined ? request.txHash : undefined}
         isWaiting={request.isPendingSignature || !!request.sendError}
-        onRetry={onRetry}
+        onCheckStatus={request.checkStatus}
         success={request.isConfirmed}
         waitingMessage="Waiting for signature"
       />
       {request.isConfirmed && request.txHash && (
-        <ProgressModalSuccess hash={request.txHash} />
+        <ProgressModalSuccess
+          chainId={request.txChainId}
+          hash={request.txHash}
+        />
       )}
       {request.isConfirmed && children}
     </Box>

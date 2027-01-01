@@ -41,11 +41,13 @@ export const TopUpProgressModal: React.FC<TopUpProgressModalProps> = ({
     isConfirmed,
     isPendingSignature,
     confirmError,
+    checkStatus,
     offlineData,
     offlineError,
     reset,
     sendError,
     safeThreshold,
+    txChainId,
     txHash,
   } = useDeposit();
   const {
@@ -197,13 +199,16 @@ export const TopUpProgressModal: React.FC<TopUpProgressModalProps> = ({
                     ? "Waiting for transaction confirmation"
                     : getSafeWaitingMessage(safeThreshold)
                 }
+                hash={safeThreshold === undefined ? txHash : undefined}
                 isWaiting={isPendingSignature || !!sendError}
-                onRetry={retryTransaction}
+                onCheckStatus={checkStatus}
                 success={isConfirmed}
                 waitingMessage="Waiting for signature"
               />
 
-              {isConfirmed && txHash && <ProgressModalSuccess hash={txHash} />}
+              {isConfirmed && txHash && (
+                <ProgressModalSuccess chainId={txChainId} hash={txHash} />
+              )}
             </Box>
           </Box>
         ))}

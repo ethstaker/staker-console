@@ -40,11 +40,13 @@ export const DepositProgressModal: React.FC<DepositProgressModalProps> = ({
     isConfirmed,
     isPendingSignature,
     confirmError,
+    checkStatus,
     offlineData,
     offlineError,
     reset,
     sendError,
     safeThreshold,
+    txChainId,
     txHash,
   } = useDeposit();
   const {
@@ -224,15 +226,18 @@ export const DepositProgressModal: React.FC<DepositProgressModalProps> = ({
                     ? "Waiting for transaction confirmation"
                     : getSafeWaitingMessage(safeThreshold)
                 }
+                hash={safeThreshold === undefined ? txHash : undefined}
                 isWaiting={isPendingSignature || !!sendError}
-                onRetry={retryTransaction}
+                onCheckStatus={checkStatus}
                 success={isConfirmed}
                 waitingMessage="Waiting for signature"
               />
 
               {undepositedNotice}
 
-              {isConfirmed && txHash && <ProgressModalSuccess hash={txHash} />}
+              {isConfirmed && txHash && (
+                <ProgressModalSuccess chainId={txChainId} hash={txHash} />
+              )}
 
               {isConfirmed && (
                 <WarningAlert>

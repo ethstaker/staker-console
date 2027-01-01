@@ -178,10 +178,10 @@ export const BatchProgressModal: React.FC<BatchProgressModalProps> = ({
 
   const summary = allCompleted
     ? completedRequests === 0
-      ? `No ${label}s were submitted.`
+      ? `No ${label}s were confirmed. Check your wallet for pending submissions.`
       : skippedRequests === 0
         ? `All ${label}s have been submitted!`
-        : `${completedRequests} ${label}s submitted successfully. ${skippedRequests} ${label}s were in skipped transactions and were not sent.`
+        : `${completedRequests} ${label}s submitted successfully. ${skippedRequests} ${label}s were skipped. Check your wallet for any pending submissions.`
     : `These ${totalRequests} ${label}s are batched into as few transactions as your wallet allows. Each transaction below needs its own signature.`;
 
   return (

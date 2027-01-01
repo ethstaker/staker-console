@@ -1,33 +1,58 @@
 import { useState } from "react";
-import { parseTransaction, recoverTransactionAddress } from "viem";
-import { useConnection, useWaitForTransactionReceipt } from "wagmi";
+import {
+  BaseError,
+  FeeCapTooHighError,
+  FeeCapTooLowError,
+  InsufficientFundsError,
+  IntrinsicGasTooHighError,
+  IntrinsicGasTooLowError,
+  keccak256,
+  parseTransaction,
+  recoverTransactionAddress,
+  TipAboveFeeCapError,
+  TransactionTypeNotSupportedError,
+} from "viem";
+import { getNodeError } from "viem/utils";
+import { useConnection } from "wagmi";
 import { getPublicClient } from "wagmi/actions";
 
 import { wagmiAdapter } from "@/config/appkit";
-import { OfflineTransactionDetails } from "@/types";
+import { OfflineTransactionDetails, SubmittedTransaction } from "@/types";
+
+import { useReceipt } from "./useReceipt";
+
+// Only clear the pending hash on explicit rejection. Timeouts, "already
+// known", and nonce errors can all mean the transaction reached a node.
+function isBroadcastRejection(error: unknown) {
+  if (!(error instanceof BaseError)) return false;
+  const rejected = (cause: unknown) =>
+    cause instanceof InsufficientFundsError ||
+    cause instanceof FeeCapTooLowError ||
+    cause instanceof FeeCapTooHighError ||
+    cause instanceof IntrinsicGasTooLowError ||
+    cause instanceof IntrinsicGasTooHighError ||
+    cause instanceof TipAboveFeeCapError ||
+    cause instanceof TransactionTypeNotSupportedError;
+  return !!error.walk(rejected) || rejected(getNodeError(error, {}));
+}
 
 export const useOfflineTransaction = () => {
   const { address } = useConnection();
-  const [txHash, setTxHash] = useState<`0x${string}` | undefined>();
+  const [submission, setSubmission] = useState<SubmittedTransaction>();
 
   const {
-    isPending: isPendingConfirmation,
-    isSuccess: isConfirmed,
-    error: confirmError,
-  } = useWaitForTransactionReceipt({
-    hash: txHash,
-  });
+    confirmError,
+    checkStatus,
+    receiptHash,
+    isConfirmed,
+    isPendingConfirmation,
+  } = useReceipt(submission);
 
   const submitTransaction = async (
     hash: `0x${string}`,
     offlineData: OfflineTransactionDetails,
   ): Promise<`0x${string}`> => {
     const config = wagmiAdapter.wagmiConfig;
-    const client = getPublicClient(config);
-    if (!client) {
-      throw new Error("Failed to get public client");
-    }
-
     const recoveredAddress = await recoverTransactionAddress({
       serializedTransaction: hash as any,
     });
@@ -52,7 +77,10 @@ export const useOfflineTransaction = () => {
       );
     }
 
-    if (tx.chainId !== offlineData.transaction.chainId) {
+    if (
+      tx.chainId === undefined ||
+      tx.chainId !== offlineData.transaction.chainId
+    ) {
       throw new Error(
         "Chain mismatch: The provided signed hash chain ID does not match the transaction requested",
       );
@@ -111,17 +139,25 @@ export const useOfflineTransaction = () => {
       );
     }
 
-    const transactionHash = await client?.sendRawTransaction({
-      serializedTransaction: hash,
-    });
+    const client = getPublicClient(config, { chainId: tx.chainId });
+    if (!client) throw new Error("Failed to get public client");
 
-    setTxHash(transactionHash);
+    // Compute and retain the hash before broadcast so a timeout still allows
+    // checking status rather than double-broadcasting.
+    const transactionHash = keccak256(hash);
+    setSubmission({ hash: transactionHash, chainId: tx.chainId });
+    try {
+      await client.sendRawTransaction({ serializedTransaction: hash });
+    } catch (error) {
+      if (isBroadcastRejection(error)) setSubmission(undefined);
+      throw error;
+    }
 
     return transactionHash;
   };
 
   const reset = () => {
-    setTxHash(undefined);
+    setSubmission(undefined);
   };
 
   return {
@@ -130,6 +166,8 @@ export const useOfflineTransaction = () => {
     isPendingConfirmation,
     reset,
     submitTransaction,
-    txHash,
+    txHash: receiptHash,
+    txChainId: submission?.chainId,
+    checkStatus,
   };
 };

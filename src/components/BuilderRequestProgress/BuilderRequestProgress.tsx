@@ -10,6 +10,7 @@ import {
   ProgressModalSigning,
   ProgressModalSuccess,
 } from "@/modals/ProgressModal";
+import { getSafeWaitingMessage } from "@/utils/safe";
 
 const REVERTED_ERROR = new Error(
   "Transaction reverted on-chain",
@@ -79,7 +80,11 @@ export const BuilderRequestProgress = ({
         isSigning={request.isPendingSignature}
         onRetry={onRetry}
         signingError={request.sendError}
-        signedMessage="Successfully signed and submitted the transaction"
+        signedMessage={
+          request.safeThreshold === undefined
+            ? "Successfully signed and submitted the transaction"
+            : "Sent to your Safe"
+        }
         signingMessage="Signing transaction with your wallet"
       />
       <ProgressModalConfirming
@@ -87,7 +92,11 @@ export const BuilderRequestProgress = ({
           request.confirmError ?? (request.isReverted ? REVERTED_ERROR : null)
         }
         confirmedMessage="Transaction confirmed"
-        confirmingMessage="Waiting for transaction confirmation"
+        confirmingMessage={
+          request.safeThreshold === undefined
+            ? "Waiting for transaction confirmation"
+            : getSafeWaitingMessage(request.safeThreshold)
+        }
         isWaiting={request.isPendingSignature || !!request.sendError}
         onRetry={onRetry}
         success={request.isConfirmed}

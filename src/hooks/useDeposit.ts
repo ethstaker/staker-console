@@ -1,11 +1,6 @@
 import { useMemo, useState } from "react";
 import { encodeFunctionData } from "viem";
-import {
-  useChainId,
-  useConnections,
-  useSendTransaction,
-  useWaitForTransactionReceipt,
-} from "wagmi";
+import { useChainId, useConnections, useSendTransaction } from "wagmi";
 
 import { depositAbi, multicallAbi } from "@/abi";
 import {
@@ -21,6 +16,8 @@ import {
   resetUnsignedTx,
   UnsignedTxRequest,
 } from "@/utils/offline";
+
+import { useTransactionConfirmation } from "./useTransactionConfirmation";
 
 export const useDeposit = () => {
   const chainId = useChainId();
@@ -51,9 +48,9 @@ export const useDeposit = () => {
     isPending: isPendingConfirmation,
     isSuccess: isConfirmed,
     error: confirmError,
-  } = useWaitForTransactionReceipt({
-    hash: txHash,
-  });
+    safeThreshold,
+    txHash: confirmedTxHash,
+  } = useTransactionConfirmation(txHash);
 
   const buildTransaction = (depositData: DepositData[]) => {
     const calls: MulticallData[] = depositData.map((data) => ({
@@ -185,7 +182,8 @@ export const useDeposit = () => {
     offlineData,
     offlineError,
     reset,
-    txHash,
+    safeThreshold,
+    txHash: confirmedTxHash,
     writeDeposit,
   };
 };

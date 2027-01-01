@@ -30,8 +30,11 @@ vi.mock("wagmi", () => ({
     isSuccess: false,
     reset: vi.fn(),
   }),
-  useWaitForTransactionReceipt: () => ({
-    data: undefined,
+}));
+
+vi.mock("./useTransactionConfirmation", () => ({
+  useTransactionConfirmation: () => ({
+    receipt: undefined,
     isPending: false,
     isSuccess: false,
     error: null,

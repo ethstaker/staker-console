@@ -22,6 +22,7 @@ export interface Transaction {
   state: TransactionState;
   txHash?: `0x${string}`;
   isSubmitted?: boolean;
+  safeThreshold?: number;
   signingError?: SendTransactionErrorType | null;
   confirmationError?: WaitForTransactionReceiptErrorType | null;
 }

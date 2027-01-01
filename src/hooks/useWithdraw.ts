@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useChainId, useConnections, useSendTransaction } from "wagmi";
+import { useChainId, useConnection, useSendTransaction } from "wagmi";
 
 import { OfflineTransactionDetails, SubmittedTransaction } from "@/types";
 import {
@@ -19,7 +19,7 @@ import { useTransactionConfirmation } from "./useTransactionConfirmation";
 
 export const useWithdraw = (maxFee: bigint) => {
   const chainId = useChainId();
-  const [currentConnection] = useConnections();
+  const { address, connector } = useConnection();
   const [offlineData, setOfflineData] = useState<
     OfflineTransactionDetails | undefined
   >();
@@ -75,7 +75,7 @@ export const useWithdraw = (maxFee: bigint) => {
       return;
     }
 
-    const isOffline = currentConnection?.connector?.id === "offline";
+    const isOffline = connector?.id === "offline";
     let unsignedTxRequest: UnsignedTxRequest | undefined;
     if (isOffline) {
       try {
@@ -89,6 +89,7 @@ export const useWithdraw = (maxFee: bigint) => {
 
     sendTransaction(
       {
+        account: address,
         chainId,
         to: contractAddress,
         value: queue.fee,
@@ -98,7 +99,7 @@ export const useWithdraw = (maxFee: bigint) => {
         onSuccess: (hash) => {
           // Avoid setting the hash when using the offline connect to prevent polling for transaction confirmation
           if (!isOffline) {
-            setSubmission({ hash, chainId });
+            setSubmission({ hash, chainId, address });
           }
         },
         onError: (e) => {

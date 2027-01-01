@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { encodeFunctionData } from "viem";
-import { useChainId, useConnections, useSendTransaction } from "wagmi";
+import { useChainId, useConnection, useSendTransaction } from "wagmi";
 
 import { depositAbi, multicallAbi } from "@/abi";
 import {
@@ -26,7 +26,7 @@ import { useTransactionConfirmation } from "./useTransactionConfirmation";
 
 export const useDeposit = () => {
   const chainId = useChainId();
-  const [currentConnection] = useConnections();
+  const { address, connector } = useConnection();
   const contractAddress = useMemo(() => getContractAddress(chainId), [chainId]);
   const multicallAddress = useMemo(
     () => getMulticallContractAddress(chainId),
@@ -127,7 +127,7 @@ export const useDeposit = () => {
       return;
     }
 
-    const isOffline = currentConnection?.connector?.id === "offline";
+    const isOffline = connector?.id === "offline";
     let unsignedTxRequest: UnsignedTxRequest | undefined;
     if (isOffline) {
       try {
@@ -140,12 +140,12 @@ export const useDeposit = () => {
     }
 
     sendTransaction(
-      { ...transaction, chainId },
+      { ...transaction, chainId, account: address },
       {
         onSuccess: (hash) => {
           // Avoid setting the hash when using the offline connect to prevent polling for transaction confirmation
           if (!isOffline) {
-            setSubmission({ hash, chainId });
+            setSubmission({ hash, chainId, address });
           }
         },
         onError: (e) => {

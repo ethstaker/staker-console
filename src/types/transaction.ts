@@ -1,5 +1,5 @@
 import { SendTransactionErrorType } from "@wagmi/core";
-import { TransactionSerializable } from "viem";
+import { Address, TransactionSerializable } from "viem";
 
 import { Validator } from "./validator";
 
@@ -15,6 +15,7 @@ export enum TransactionState {
 }
 
 export interface SubmittedTransaction {
+  address?: Address;
   hash: `0x${string}`;
   chainId: number;
 }

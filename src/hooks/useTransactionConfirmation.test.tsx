@@ -28,7 +28,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("wagmi", () => ({
   useChainId: () => mocks.chainId,
-  useConnection: () => ({ address: "0x5afe" }),
   usePublicClient: (args: unknown) => {
     mocks.getPublicClient(args);
     return mocks.client;
@@ -56,16 +55,18 @@ vi.mock("./useReceipt", () => ({
 }));
 
 vi.mock("./useSafeThreshold", () => ({
-  useSafeThreshold: (chainId?: number) => {
-    mocks.useSafeThreshold(chainId);
+  useSafeThreshold: (chainId?: number, address?: string) => {
+    mocks.useSafeThreshold(chainId, address);
     return mocks.threshold;
   },
 }));
 
-vi.mock("@/utils/safe", () => ({
+vi.mock("@/utils/safe", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/safe")>()),
   waitForSafeExecution: mocks.waitForSafeExecution,
 }));
 
+const address = "0x5afe";
 const hash: Hash = `0x${"ab".repeat(32)}`;
 const transactionHash: Hash = `0x${"ef".repeat(32)}`;
 
@@ -122,7 +123,7 @@ describe("useTransactionConfirmation", () => {
   });
 
   it("leaves a regular wallet to the normal receipt check", async () => {
-    await render({ chainId: 1, hash });
+    await render({ address, chainId: 1, hash });
     expect(mocks.waitForSafeExecution).not.toHaveBeenCalled();
     expect(confirmation.safeThreshold).toBeUndefined();
 
@@ -132,7 +133,7 @@ describe("useTransactionConfirmation", () => {
       isPendingConfirmation: false,
       receiptHash: hash,
     };
-    await render({ chainId: 1, hash });
+    await render({ address, chainId: 1, hash });
     expect(confirmation).toMatchObject({
       confirmError: null,
       isConfirmed: true,
@@ -142,7 +143,7 @@ describe("useTransactionConfirmation", () => {
 
   it("waits for a Safe to execute, then reports the real transaction", async () => {
     mocks.threshold = 2;
-    await render({ chainId: 1, hash });
+    await render({ address, chainId: 1, hash });
     expect(confirmation).toMatchObject({
       isConfirmed: false,
       safeThreshold: 2,
@@ -161,7 +162,7 @@ describe("useTransactionConfirmation", () => {
 
   it("reports a final error when the request inside the Safe transaction fails", async () => {
     mocks.threshold = 2;
-    await render({ chainId: 1, hash });
+    await render({ address, chainId: 1, hash });
     await execute(false);
 
     expect(confirmation.isConfirmed).toBe(false);
@@ -173,7 +174,7 @@ describe("useTransactionConfirmation", () => {
 
   it("stops watching once the normal check finds the transaction", async () => {
     mocks.threshold = 1;
-    await render({ chainId: 1, hash });
+    await render({ address, chainId: 1, hash });
     const { signal } = mocks.waitForSafeExecution.mock.calls[0][1];
     mocks.receipt = {
       confirmError: null,
@@ -181,7 +182,7 @@ describe("useTransactionConfirmation", () => {
       isPendingConfirmation: false,
       receiptHash: hash,
     };
-    await render({ chainId: 1, hash });
+    await render({ address, chainId: 1, hash });
 
     expect(signal.aborted).toBe(true);
     expect(confirmation).toMatchObject({ isConfirmed: true, txHash: hash });
@@ -189,12 +190,12 @@ describe("useTransactionConfirmation", () => {
 
   it("does not carry a result over to the next transaction", async () => {
     mocks.threshold = 2;
-    await render({ chainId: 1, hash });
+    await render({ address, chainId: 1, hash });
     await execute(true);
     await render(undefined);
     expect(confirmation.isConfirmed).toBe(false);
 
-    await render({ chainId: 1, hash: `0x${"12".repeat(32)}` });
+    await render({ address, chainId: 1, hash: `0x${"12".repeat(32)}` });
     expect(confirmation).toMatchObject({
       isConfirmed: false,
       safeThreshold: 2,
@@ -204,15 +205,15 @@ describe("useTransactionConfirmation", () => {
   it("watches the submitting chain if the wallet switches networks", async () => {
     mocks.chainId = 560048;
     mocks.threshold = 2;
-    await render({ chainId: 1, hash });
+    await render({ address, chainId: 1, hash });
 
     expect(mocks.getPublicClient).toHaveBeenCalledWith({ chainId: 1 });
-    expect(mocks.useSafeThreshold).toHaveBeenCalledWith(1);
+    expect(mocks.useSafeThreshold).toHaveBeenCalledWith(1, address);
   });
 
   it("exposes checkStatus on a transient error and restarts Safe watching when cleared", async () => {
     mocks.threshold = 2;
-    await render({ chainId: 1, hash });
+    await render({ address, chainId: 1, hash });
     expect(mocks.waitForSafeExecution).toHaveBeenCalledTimes(1);
 
     mocks.receipt = {
@@ -221,7 +222,7 @@ describe("useTransactionConfirmation", () => {
       isPendingConfirmation: false,
       receiptHash: hash,
     };
-    await render({ chainId: 1, hash });
+    await render({ address, chainId: 1, hash });
     expect(confirmation.checkStatus).toBe(mocks.checkStatus);
     expect(confirmation.safeThreshold).toBeUndefined();
 
@@ -231,7 +232,7 @@ describe("useTransactionConfirmation", () => {
       isPendingConfirmation: true,
       receiptHash: hash,
     };
-    await render({ chainId: 1, hash });
+    await render({ address, chainId: 1, hash });
     expect(mocks.waitForSafeExecution).toHaveBeenCalledTimes(2);
     expect(confirmation.safeThreshold).toBe(2);
   });

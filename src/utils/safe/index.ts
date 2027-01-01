@@ -24,6 +24,9 @@ export const EXECUTION_FAILURE_TOPIC = toEventSelector(
   "ExecutionFailure(bytes32,uint256)",
 );
 
+export const SAFE_EXECUTION_FAILED_MESSAGE =
+  "Your Safe executed this transaction, but the request inside it failed";
+
 const LOOKBACK_BLOCKS = 50n;
 const OVERLAP_BLOCKS = 10n;
 const MAX_BLOCK_RANGE = 500n;

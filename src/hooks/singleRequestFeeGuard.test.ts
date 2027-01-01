@@ -21,7 +21,7 @@ vi.mock("@/config/appkit", () => ({
 }));
 
 vi.mock("wagmi", () => ({
-  useConnections: () => [{ connector: { id: "injected" } }],
+  useConnection: () => ({ address: "0x01", connector: { id: "injected" } }),
   useChainId: () => 1,
   useSendTransaction: () => ({
     mutate: mocks.send,

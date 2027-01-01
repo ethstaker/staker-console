@@ -1,6 +1,6 @@
 import BigNumber from "bignumber.js";
 import { useRef, useState } from "react";
-import { useChainId, useConnections, useSendTransaction } from "wagmi";
+import { useChainId, useConnection, useSendTransaction } from "wagmi";
 
 import {
   getBuilderDepositContractAddress,
@@ -39,7 +39,7 @@ interface BuilderRequest {
 
 export const useBuilderRequest = () => {
   const chainId = useChainId();
-  const [currentConnection] = useConnections();
+  const { address, connector } = useConnection();
   const [offlineData, setOfflineData] = useState<
     OfflineTransactionDetails | undefined
   >();
@@ -103,7 +103,7 @@ export const useBuilderRequest = () => {
       return;
     }
 
-    const isOffline = currentConnection?.connector?.id === "offline";
+    const isOffline = connector?.id === "offline";
     let unsignedTxRequest: UnsignedTxRequest | undefined;
     if (isOffline) {
       try {
@@ -119,6 +119,7 @@ export const useBuilderRequest = () => {
 
     sendTransaction(
       {
+        account: address,
         chainId,
         to,
         value: getValue(fee),
@@ -127,7 +128,7 @@ export const useBuilderRequest = () => {
       {
         onSuccess: (hash) => {
           if (!isOffline) {
-            setSubmission({ hash, chainId });
+            setSubmission({ hash, chainId, address });
           }
         },
         onError: (e) => {

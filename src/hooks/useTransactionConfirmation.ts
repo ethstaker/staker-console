@@ -1,27 +1,28 @@
 import { useEffect, useState } from "react";
-import { Hash } from "viem";
-import { useChainId, useConnection, usePublicClient } from "wagmi";
+import { Address, Hash } from "viem";
+import { useChainId, usePublicClient } from "wagmi";
 
 import { FinalReceiptError, SubmittedTransaction } from "@/types";
-import { SafeExecution, waitForSafeExecution } from "@/utils/safe";
+import {
+  SAFE_EXECUTION_FAILED_MESSAGE,
+  SafeExecution,
+  waitForSafeExecution,
+} from "@/utils/safe";
 
 import { useReceipt } from "./useReceipt";
 import { useSafeThreshold } from "./useSafeThreshold";
 
-const SAFE_EXECUTION_FAILED_MESSAGE =
-  "Your Safe executed this transaction, but the request inside it failed";
-
 export const useTransactionConfirmation = (
   submission: SubmittedTransaction | undefined,
 ) => {
-  const { chainId: submittedChainId, hash } = submission ?? {};
+  const { address, chainId: submittedChainId, hash } = submission ?? {};
   const connectedChainId = useChainId();
   const chainId = submittedChainId ?? connectedChainId;
-  const { address } = useConnection();
   const publicClient = usePublicClient({ chainId });
-  const threshold = useSafeThreshold(submittedChainId);
+  const threshold = useSafeThreshold(submittedChainId, address);
   const [found, setFound] = useState<
     | {
+        address: Address;
         chainId: number;
         error: FinalReceiptError | null;
         execution: SafeExecution;
@@ -31,12 +32,14 @@ export const useTransactionConfirmation = (
   >();
 
   const matched =
-    found && found.hash === hash && found.chainId === chainId
+    found &&
+    found.hash === hash &&
+    found.chainId === chainId &&
+    found.address === address
       ? found
       : undefined;
-  const receipt = useReceipt(matched ? undefined : submission);
-
-  const isSafe = threshold !== undefined;
+  const isSafe = !!address && threshold !== undefined;
+  const receipt = useReceipt(matched ? undefined : submission, isSafe);
   const isSettled = !!matched || receipt.isConfirmed || !!receipt.confirmError;
 
   useEffect(() => {
@@ -53,6 +56,7 @@ export const useTransactionConfirmation = (
     }).then((execution) => {
       if (execution && !controller.signal.aborted) {
         setFound({
+          address,
           chainId,
           error: execution.isSuccess
             ? null

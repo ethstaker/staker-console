@@ -1,11 +1,6 @@
-import {
-  getConnection,
-  getPublicClient,
-  sendCalls,
-  waitForCallsStatus,
-} from "@wagmi/core";
+import { getPublicClient, sendCalls, waitForCallsStatus } from "@wagmi/core";
 import { useEffect, useRef, useState } from "react";
-import { useChainId } from "wagmi";
+import { useChainId, useConnection } from "wagmi";
 
 import { config } from "@/config/appkit";
 import { FinalReceiptError, QueueType, TransactionState } from "@/types";
@@ -31,6 +26,7 @@ const FINAL_STATES = [TransactionState.success, TransactionState.skip];
 
 export const useBatchRequest = (type: QueueType, isOpen: boolean) => {
   const chainId = useChainId();
+  const { address } = useConnection();
   const { atomicStatus, refetchCapabilities } = useSendMany();
   const [snapshot, setSnapshot] = useState<BatchSnapshot>(EMPTY_SNAPSHOT);
   const [calldataError, setCalldataError] = useState<Error | null>(null);
@@ -42,13 +38,14 @@ export const useBatchRequest = (type: QueueType, isOpen: boolean) => {
     getFee: async () => (await getQueueByType(type, chainId))?.fee,
     simulate: (requests, fee) =>
       simulateRequestBatch(requests, {
-        account: getConnection(config).address,
+        account: address,
         contractAddress,
         fee,
         publicClient: getPublicClient(config, { chainId }),
       }),
     send: async (requests, fee) => {
       const { id } = await sendCalls(config, {
+        account: address,
         chainId,
         forceAtomic: true,
         calls: requests.map((request) => ({
@@ -67,7 +64,7 @@ export const useBatchRequest = (type: QueueType, isOpen: boolean) => {
         if (!txHash) {
           throw new Error("Missing transaction hash. Check wallet status.");
         }
-        txHash = await checkReceipt(chainId, txHash);
+        txHash = await checkReceipt(chainId, txHash, { address });
       } else if (status.status === "failure" && txHash) {
         throw new FinalReceiptError(
           "The wallet reported a failed transaction.",

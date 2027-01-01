@@ -42,7 +42,7 @@ export const PartialWithdrawBatchProgressModal: React.FC<
       onSubmitted={onSubmitted}
       onUseSync={onUseSync}
       open={open}
-      queueType="withdrawal"
+      requestKind="withdrawal"
       title="Withdrawal"
     />
   );

@@ -8,19 +8,21 @@ import { getChainName, Network } from "@/config/networks";
 import { DepositData } from "@/types";
 import { ChainMismatchError, verifyDepositFile } from "@/utils/deposit";
 
-interface DepositUploadProps {
+interface DepositUploadProps<T> {
   description?: string;
-  onFileUploaded: (data: DepositData[]) => void;
+  fileLabel?: string;
+  onFileUploaded: (data: T) => void;
   title?: string;
-  verifyFile?: (data: DepositData[], chainId: number) => void;
+  verifyFile?: (data: T, chainId: number) => void;
 }
 
-export const DepositUpload: React.FC<DepositUploadProps> = ({
+export const DepositUpload = <T = DepositData[],>({
   description = "Upload your deposit data JSON file. If you need help generating this, please view our step-by-step guide.",
+  fileLabel = "deposit file",
   onFileUploaded,
   title = "Upload Deposit Data",
-  verifyFile = verifyDepositFile,
-}) => {
+  verifyFile = verifyDepositFile as (data: T, chainId: number) => void,
+}: DepositUploadProps<T>) => {
   const chainId = useChainId();
   const { mutate: switchChain } = useSwitchChain();
   const [isDragOver, setIsDragOver] = useState(false);
@@ -44,7 +46,7 @@ export const DepositUpload: React.FC<DepositUploadProps> = ({
 
     try {
       const text = await file.text();
-      const data = JSON.parse(text) as DepositData[];
+      const data = JSON.parse(text) as T;
 
       verifyFile(data, chainId);
 
@@ -127,7 +129,7 @@ export const DepositUpload: React.FC<DepositUploadProps> = ({
         >
           {errorChain > 0 ? (
             <Typography>
-              The provided deposit file is expecting {getChainName(errorChain)}.{" "}
+              The provided {fileLabel} is expecting {getChainName(errorChain)}.{" "}
               <Link
                 className="cursor-pointer"
                 onClick={() => changeNetwork(errorChain)}

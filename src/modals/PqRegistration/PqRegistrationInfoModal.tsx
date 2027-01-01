@@ -30,6 +30,9 @@ interface PqRegistrationInfoModalProps {
 const CLI_DOCS_URL =
   "https://github.com/ethstaker/ethstaker-deposit-cli/blob/main/docs/src/pq_registration.md";
 
+const SIGNING_PROTECTION_URL =
+  "https://github.com/ethstaker/ethstaker-deposit-cli/blob/main/docs/src/signing_protection_file.md#the-only-safeguard";
+
 const Code = ({ children }: { children: ReactNode }) => (
   <code className="rounded bg-[#171717] px-1 text-white">{children}</code>
 );
@@ -94,8 +97,8 @@ export const PqRegistrationInfoModal: React.FC<
             <Box className="mb-8">
               <InfoBox title="Registration is required" type="error">
                 {isValidator
-                  ? "Every validator must register a post-quantum key, or a consolidation into a validator that does, before the Izar fork. At the fork, a validator that is not registered is exited. Its balance is swept to its withdrawal address, or locked if it still has 0x00 credentials."
-                  : "Every builder must register a post-quantum key from its execution address before the Izar fork. This is not optional."}
+                  ? "Every validator must register a post-quantum key, or a consolidation into a validator that does, before the Izar fork. Registrations are expected to close about 4 days before the fork, and the exact time is not set yet. At the fork, a validator that is not registered is exited. Its balance is swept to its withdrawal address after a delay of about 9 days, or locked if it still has 0x00 credentials."
+                  : "Every builder must register a post-quantum key from its execution address before the Izar fork. Registrations are expected to close about 4 days before the fork, and the exact time is not set yet. At the fork, a builder that is not registered is exited."}
               </InfoBox>
             </Box>
 
@@ -156,15 +159,17 @@ export const PqRegistrationInfoModal: React.FC<
                   Step 2: Generate the registration offline
                 </Typography>
                 <Typography className="mb-3 text-secondaryText" variant="body1">
-                  On an offline computer, run:
+                  On an offline computer, run the command below. Building each
+                  key can take hours.
                 </Typography>
                 <Box className="mb-3 rounded bg-[#171717] p-3 font-mono text-sm text-white">
                   ./deposit.sh pq-registration --chain {chain} --from_json
                   &lt;downloaded file&gt;
                 </Box>
                 <Typography className="mb-3 text-secondaryText" variant="body1">
-                  If <Code>--start_index</Code> is not provided, it defaults to
-                  0 and increases by one for each registering {role}.
+                  The command asks for a starting index unless you provide{" "}
+                  <Code>--start_index</Code>. The default is 0, and it increases
+                  by one for each registering {role}.
                   {isValidator &&
                     " Consolidating validators are listed last and do not use a key."}
                 </Typography>
@@ -182,9 +187,28 @@ export const PqRegistrationInfoModal: React.FC<
                   Step 3: Submit the registration
                 </Typography>
                 <Typography className="text-secondaryText" variant="body1">
-                  Submit the generated registration file from Staker Console,
-                  using the {role}&apos;s {address}. In-app submission is coming
-                  soon.
+                  Select Submit Registration, upload the generated
+                  pq_registration_data file, and sign the transactions from the{" "}
+                  {role}&apos;s {address}. There is no fee besides gas, and
+                  requests are batched when your wallet supports it. Submit
+                  early: requests sent after registrations close fail, and
+                  requests still waiting in the contract at that time are lost.
+                </Typography>
+
+                <Typography className="mb-2 mt-4 font-semibold text-white">
+                  Step 4: Import your new keys
+                </Typography>
+                <Typography className="text-secondaryText" variant="body1">
+                  Import each post-quantum keystore into your{" "}
+                  {isValidator ? "validator client" : "builder's signer"}{" "}
+                  together with its cache files and signing protection file.
+                  After that, never use the deposit CLI to sign with that key
+                  again. Signing twice with the same part of a key lets others
+                  forge signatures. See the{" "}
+                  <Link href={SIGNING_PROTECTION_URL} target="_blank">
+                    signing protection guide
+                  </Link>
+                  .
                 </Typography>
               </InfoBox>
             </Box>
@@ -219,22 +243,25 @@ export const PqRegistrationInfoModal: React.FC<
                     a lower threshold, partially withdraw down to it before the
                     fork. If you upgrade a validator from 0x01 to 0x02 after
                     registering it, register it again with a higher threshold,
-                    or its rewards will be swept instead of compounding.
+                    or its rewards will be swept instead of compounding. If you
+                    have already imported its post-quantum key, use a new key
+                    with an unused index.
                   </Bullet>
                   <Bullet label="Consolidated">
                     The validator gets no post-quantum key. Its balance moves
                     into the target, up to the target&apos;s sweep threshold,
                     and it is then exited. Any balance that does not fit stays
                     on the consolidating validator and is swept to that
-                    validator&apos;s withdrawal address. If the combined balance
-                    is above{" "}
+                    validator&apos;s withdrawal address after a delay of about 9
+                    days. If the combined balance is above{" "}
                     {PQ_MAX_EFFECTIVE_BALANCE_ETH.toLocaleString("en-US")} ETH,
-                    at least the excess is swept. The target must be registered
-                    for itself, and it cannot itself consolidate.
+                    at least the excess is swept. The target must be active,
+                    must not be exiting, and must already be registered when the
+                    consolidation is processed. It cannot itself consolidate.
                   </Bullet>
                   <Bullet label="Not registered">
                     The validator is exited, and its balance is swept to its
-                    withdrawal address.
+                    withdrawal address after a delay of about 9 days.
                   </Bullet>
                   <Bullet label="0x00 validators">
                     These cannot register. They have no withdrawal address, so

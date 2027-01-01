@@ -23,7 +23,7 @@ interface BatchTransactionDetailProps {
   onRetry: () => void;
   onSendValid: () => void;
   onSkip: () => void;
-  queueType: QueueType;
+  queueType?: QueueType;
   type: string;
 }
 
@@ -157,13 +157,15 @@ export const BatchTransactionDetail = ({
           </Box>
         )}
 
-      {bundle.state !== TransactionState.review && bundle.fee !== undefined && (
-        <QueueFeeWarning
-          fee={bundle.fee}
-          requestCount={bundle.requests.length}
-          type={queueType}
-        />
-      )}
+      {queueType &&
+        bundle.state !== TransactionState.review &&
+        bundle.fee !== undefined && (
+          <QueueFeeWarning
+            fee={bundle.fee}
+            requestCount={bundle.requests.length}
+            type={queueType}
+          />
+        )}
 
       <Box>
         <Typography className="text-xs text-secondaryText">Contract</Typography>

@@ -8,7 +8,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useChainId } from "wagmi";
 
 import { CopyToClipboard } from "@/components/CopyToClipboard";
@@ -43,6 +43,7 @@ interface PqRegistrationParams {
 
 const PqRegistration = ({ role }: PqRegistrationParams) => {
   const chainId = useChainId();
+  const navigate = useNavigate();
   const {
     isLoading: isBuilderSupportLoading,
     isSupported: isBuilderSupported,
@@ -241,13 +242,25 @@ const PqRegistration = ({ role }: PqRegistrationParams) => {
           <Typography variant="h4" className="font-bold text-white">
             {title}
           </Typography>
-          <Box>
+          <Box className="flex gap-2">
             <Button
               color="secondary"
               variant="contained"
               onClick={() => setShowInfoModal(true)}
             >
               Learn More
+            </Button>
+            <Button
+              variant="contained"
+              onClick={() =>
+                navigate(
+                  role === "validator"
+                    ? "/pq-registration/submit"
+                    : "/builders/pq-registration/submit",
+                )
+              }
+            >
+              Submit Registration
             </Button>
           </Box>
         </Box>

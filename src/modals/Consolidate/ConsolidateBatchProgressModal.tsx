@@ -47,7 +47,7 @@ export const ConsolidateBatchProgressModal: React.FC<
       onSubmitted={onSubmitted}
       onUseSync={onUseSync}
       open={open}
-      queueType="consolidation"
+      requestKind="consolidation"
       title="Consolidate"
     />
   );

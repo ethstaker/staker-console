@@ -3,6 +3,7 @@ import {
   Hash,
   HttpRequestError,
   PublicClient,
+  TransactionReceipt,
 } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +13,7 @@ import {
   findExecutionLog,
   getSafeThreshold,
   getSafeWaitingMessage,
+  waitForConfirmation,
   waitForSafeExecution,
 } from ".";
 
@@ -167,6 +169,59 @@ describe("waitForSafeExecution", () => {
     expect(await result).toBeUndefined();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(request).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("waitForConfirmation", () => {
+  const receipt = { status: "success", transactionHash } as TransactionReceipt;
+  const never = (signal: AbortSignal) =>
+    new Promise<never>((_, reject) =>
+      signal.addEventListener("abort", () => reject(new Error("aborted"))),
+    );
+
+  it("uses the Safe execution when the returned hash never lands", async () => {
+    const waitForReceipt = vi.fn(never);
+    const result = await waitForConfirmation({
+      signal: new AbortController().signal,
+      waitForExecution: async () => ({ isSuccess: false, receipt }),
+      waitForReceipt,
+    });
+
+    expect(result).toEqual({ isSuccess: false, receipt });
+    expect(waitForReceipt.mock.calls[0][0].aborted).toBe(true);
+  });
+
+  it("uses the receipt when the Safe returned a real transaction", async () => {
+    const waitForExecution = vi.fn(never);
+    const result = await waitForConfirmation({
+      signal: new AbortController().signal,
+      waitForExecution,
+      waitForReceipt: async () => receipt,
+    });
+
+    expect(result).toEqual({ isSuccess: true, receipt });
+    expect(waitForExecution.mock.calls[0][0].aborted).toBe(true);
+  });
+
+  it("only waits for the receipt with a regular wallet", async () => {
+    expect(
+      await waitForConfirmation({
+        signal: new AbortController().signal,
+        waitForReceipt: async () => receipt,
+      }),
+    ).toEqual({ isSuccess: true, receipt });
+  });
+
+  it("stops both checks when cancelled", async () => {
+    const controller = new AbortController();
+    const result = waitForConfirmation({
+      signal: controller.signal,
+      waitForExecution: never,
+      waitForReceipt: never,
+    });
+    controller.abort();
+
+    await expect(result).rejects.toThrow("aborted");
   });
 });
 

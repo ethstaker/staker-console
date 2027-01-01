@@ -10,10 +10,11 @@ import clsx from "clsx";
 import React, { useEffect, useRef, useState } from "react";
 
 import { TransactionStatus } from "@/components/TransactionState";
-import { useBatchRequest } from "@/hooks/useBatchRequest";
+import { BatchMode, useBatchRequest } from "@/hooks/useBatchRequest";
 import { ProgressModal } from "@/modals/ProgressModal";
-import { QueueType, TransactionState } from "@/types";
+import { TransactionState } from "@/types";
 import { DEFAULT_MAX_FEE, getFeeLevel } from "@/utils/queue";
+import { isQueueType, RequestKind } from "@/utils/queueType";
 import { BatchRequest } from "@/utils/requestSimulation";
 
 import { BatchFeeSetup } from "./BatchFeeSetup";
@@ -28,10 +29,11 @@ interface BatchProgressModalProps {
   label: string;
   onClose: () => void;
   onFinish: () => void;
-  onSubmitted: (pubkeys: string[]) => void;
-  onUseSync: () => void;
+  onSubmitted?: (pubkeys: string[]) => void;
+  onUseSync?: () => void;
   open: boolean;
-  queueType: QueueType;
+  requestKind: RequestKind;
+  sequential?: boolean;
   title: string;
 }
 
@@ -51,9 +53,11 @@ export const BatchProgressModal: React.FC<BatchProgressModalProps> = ({
   onSubmitted,
   onUseSync,
   open,
-  queueType,
+  requestKind,
+  sequential = false,
   title,
 }) => {
+  const queueType = isQueueType(requestKind) ? requestKind : undefined;
   const {
     acknowledgeFee,
     activeIndex,
@@ -78,17 +82,39 @@ export const BatchProgressModal: React.FC<BatchProgressModalProps> = ({
     updateMaxFee,
     totalRequests,
     writeBatch,
-  } = useBatchRequest(queueType, open);
+  } = useBatchRequest(requestKind, open);
 
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [setupStep, setSetupStep] = useState<"upgrade" | "fee" | null>(null);
   const [requestCount, setRequestCount] = useState(0);
   const [isEditingMaxFee, setIsEditingMaxFee] = useState(false);
+  const [mode, setMode] = useState<BatchMode>("atomic");
 
-  const startBatch = (maxFeePerRequest: bigint) => {
+  const startBatch = (
+    maxFeePerRequest: bigint,
+    batchMode: BatchMode = mode,
+  ) => {
     setSetupStep(null);
     setExpandedIndex(null);
-    writeBatch(buildRequests, maxFeePerRequest);
+    setMode(batchMode);
+    writeBatch(buildRequests, maxFeePerRequest, batchMode);
+  };
+
+  const beginSetup = (batchMode: BatchMode) => {
+    if (queueType) {
+      setMode(batchMode);
+      setSetupStep("fee");
+    } else {
+      startBatch(0n, batchMode);
+    }
+  };
+
+  const handleUseSync = () => {
+    if (onUseSync) {
+      onUseSync();
+    } else {
+      beginSetup("sequential");
+    }
   };
 
   useEffect(() => {
@@ -117,7 +143,12 @@ export const BatchProgressModal: React.FC<BatchProgressModalProps> = ({
     reset();
     setExpandedIndex(null);
     setRequestCount(requests.length);
-    setSetupStep(atomicStatus === "ready" ? "upgrade" : "fee");
+
+    if (!sequential && atomicStatus === "ready") {
+      setSetupStep("upgrade");
+    } else {
+      beginSetup(sequential ? "sequential" : "atomic");
+    }
     // eslint-disable-next-line @eslint-react/exhaustive-deps -- runs once each time the modal opens; the hook's functions and buildRequests are re-created every render, so listing them would wipe progress on every render
   }, [open]);
 
@@ -139,7 +170,7 @@ export const BatchProgressModal: React.FC<BatchProgressModalProps> = ({
 
     if (unreported.length > 0) {
       unreported.forEach((request) => reportedRequestsRef.current.add(request));
-      onSubmitted(unreported.map((request) => request.pubkey));
+      onSubmitted?.(unreported.map((request) => request.pubkey));
     }
   }, [bundles, onSubmitted, open]);
 
@@ -173,7 +204,7 @@ export const BatchProgressModal: React.FC<BatchProgressModalProps> = ({
 
   const retryBuild = () => {
     reset();
-    writeBatch(buildRequests, maxFee ?? DEFAULT_MAX_FEE);
+    writeBatch(buildRequests, maxFee ?? DEFAULT_MAX_FEE, mode);
   };
 
   const summary = allCompleted
@@ -182,7 +213,9 @@ export const BatchProgressModal: React.FC<BatchProgressModalProps> = ({
       : skippedRequests === 0
         ? `All ${label}s have been submitted!`
         : `${completedRequests} ${label}s submitted successfully. ${skippedRequests} ${label}s were in skipped transactions and were not sent.`
-    : `These ${totalRequests} ${label}s are batched into as few transactions as your wallet allows. Each transaction below needs its own signature.`;
+    : mode === "sequential"
+      ? `These ${totalRequests} ${label}s are sent one transaction at a time. Each transaction below needs its own signature.`
+      : `These ${totalRequests} ${label}s are batched into as few transactions as your wallet allows. Each transaction below needs its own signature.`;
 
   return (
     <ProgressModal
@@ -207,7 +240,7 @@ export const BatchProgressModal: React.FC<BatchProgressModalProps> = ({
               {description}
             </Typography>
 
-            {maxFee !== null && !allCompleted && (
+            {queueType && maxFee !== null && !allCompleted && (
               <MaxFeeControl
                 isEditing={isEditingMaxFee}
                 maxFee={maxFee}
@@ -221,12 +254,12 @@ export const BatchProgressModal: React.FC<BatchProgressModalProps> = ({
         {setupStep === "upgrade" && (
           <BatchUpgradeChoice
             label={label}
-            onUpgrade={() => setSetupStep("fee")}
-            onUseSync={onUseSync}
+            onUpgrade={() => beginSetup("atomic")}
+            onUseSync={handleUseSync}
           />
         )}
 
-        {setupStep === "fee" && (
+        {setupStep === "fee" && queueType && (
           <BatchFeeSetup
             label={label}
             onBegin={startBatch}
@@ -297,7 +330,8 @@ export const BatchProgressModal: React.FC<BatchProgressModalProps> = ({
                         {bundle.requests.length} request
                         {bundle.requests.length === 1 ? "" : "s"}
                       </Typography>
-                      {bundle.fee !== undefined &&
+                      {queueType &&
+                        bundle.fee !== undefined &&
                         getFeeLevel(bundle.fee) !== "normal" && (
                           <Warning
                             fontSize="small"

@@ -36,7 +36,7 @@ export const UpgradeBatchProgressModal: React.FC<
       onSubmitted={onSubmitted}
       onUseSync={onUseSync}
       open={open}
-      queueType="consolidation"
+      requestKind="consolidation"
       title="Upgrade"
     />
   );

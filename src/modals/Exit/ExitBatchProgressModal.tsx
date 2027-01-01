@@ -43,7 +43,7 @@ export const ExitBatchProgressModal: React.FC<ExitBatchProgressModalProps> = ({
       onSubmitted={onSubmitted}
       onUseSync={onUseSync}
       open={open}
-      queueType="withdrawal"
+      requestKind="withdrawal"
       title="Exit"
     />
   );

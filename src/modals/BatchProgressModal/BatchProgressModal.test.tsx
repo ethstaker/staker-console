@@ -50,7 +50,7 @@ const render = (open: boolean, bundles: unknown[]) => {
         onSubmitted={onSubmitted}
         onUseSync={() => {}}
         open={open}
-        queueType="withdrawal"
+        requestKind="withdrawal"
         title="Withdrawal"
       />,
     ),

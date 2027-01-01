@@ -8,6 +8,7 @@ import Deposit from "@/pages/Deposit";
 import Exit from "@/pages/Exit";
 import PartialWithdraw from "@/pages/PartialWithdraw";
 import PqRegistration from "@/pages/PqRegistration";
+import PqRegistrationSubmit from "@/pages/PqRegistrationSubmit";
 import TopUp from "@/pages/TopUp";
 import Upgrade from "@/pages/Upgrade";
 import Version from "@/pages/Version";
@@ -33,6 +34,18 @@ function Pages() {
           <Route
             path="/builders/pq-registration"
             element={<PqRegistration key="builder" role="builder" />}
+          />
+          <Route
+            path="/pq-registration/submit"
+            element={
+              <PqRegistrationSubmit key="validator-submit" role="validator" />
+            }
+          />
+          <Route
+            path="/builders/pq-registration/submit"
+            element={
+              <PqRegistrationSubmit key="builder-submit" role="builder" />
+            }
           />
           <Route path="/builders" element={<Builders />} />
         </>

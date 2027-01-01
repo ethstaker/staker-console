@@ -152,6 +152,37 @@ export const waitForSafeExecution = async (
   return undefined;
 };
 
+export const waitForConfirmation = async ({
+  signal,
+  waitForExecution,
+  waitForReceipt,
+}: {
+  signal: AbortSignal;
+  waitForExecution?: (
+    signal: AbortSignal,
+  ) => Promise<SafeExecution | undefined>;
+  waitForReceipt: (signal: AbortSignal) => Promise<TransactionReceipt>;
+}): Promise<SafeExecution> => {
+  const controller = new AbortController();
+  const waitSignal = AbortSignal.any([signal, controller.signal]);
+  const receipt = waitForReceipt(waitSignal).then((result) => ({
+    isSuccess: result.status === "success",
+    receipt: result,
+  }));
+
+  try {
+    if (!waitForExecution) {
+      return await receipt;
+    }
+    return (
+      (await Promise.race([receipt, waitForExecution(waitSignal)])) ??
+      (await receipt)
+    );
+  } finally {
+    controller.abort();
+  }
+};
+
 export const getSafeWaitingMessage = (threshold: number): string =>
   threshold > 1
     ? `Waiting for your Safe to execute this transaction. It needs ${threshold} signatures first.`

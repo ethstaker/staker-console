@@ -49,10 +49,12 @@ interface SimulateRequestBatchParams {
 const MAX_CALLS_PER_SIMULATION = 10;
 
 export const MAX_CALLS_PER_BUNDLE = 40;
+export const MAX_PQ_REGISTRATIONS_PER_BUNDLE = 15;
 
 let discoveredLimit = MAX_CALLS_PER_BUNDLE;
 
-export const getBundleSizeLimit = (): number => discoveredLimit;
+export const getBundleSizeLimit = (max = MAX_CALLS_PER_BUNDLE): number =>
+  Math.min(discoveredLimit, max);
 
 export const rememberBundleSizeLimit = (limit: number): void => {
   discoveredLimit = Math.max(1, Math.floor(limit));

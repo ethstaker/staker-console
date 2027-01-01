@@ -1,3 +1,7 @@
+import {
+  getPqBuilderRegistrationAddress,
+  getPqValidatorRegistrationAddress,
+} from "@/config/networks";
 import { Queue, QueueType } from "@/types";
 import {
   getConsolidationQueue,
@@ -8,6 +12,14 @@ import {
   getContractAddress as getWithdrawContractAddress,
 } from "@/utils/withdraw";
 
+export type PqRegistrationKind =
+  "pqValidatorRegistration" | "pqBuilderRegistration";
+
+export type RequestKind = QueueType | PqRegistrationKind;
+
+export const isQueueType = (kind: RequestKind): kind is QueueType =>
+  kind === "consolidation" || kind === "withdrawal";
+
 export const getQueueByType = (
   type: QueueType,
   chainId: number,
@@ -17,9 +29,23 @@ export const getQueueByType = (
     : getWithdrawalQueue(chainId);
 
 export const getContractAddressByType = (
-  type: QueueType,
+  type: RequestKind,
   chainId: number | undefined,
-): `0x${string}` =>
-  type === "consolidation"
-    ? getConsolidateContractAddress(chainId)
-    : getWithdrawContractAddress(chainId);
+): `0x${string}` => {
+  switch (type) {
+    case "consolidation":
+      return getConsolidateContractAddress(chainId);
+    case "withdrawal":
+      return getWithdrawContractAddress(chainId);
+    case "pqValidatorRegistration":
+      return getPqValidatorRegistrationAddress(chainId);
+    case "pqBuilderRegistration":
+      return getPqBuilderRegistrationAddress(chainId);
+  }
+};
+
+export const getFeeByType = async (
+  type: RequestKind,
+  chainId: number,
+): Promise<bigint | undefined> =>
+  isQueueType(type) ? (await getQueueByType(type, chainId))?.fee : 0n;

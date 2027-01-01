@@ -16,6 +16,7 @@ import {
   getBundleSizeLimit,
   getBundleSizeLimitFromError,
   MAX_CALLS_PER_BUNDLE,
+  MAX_PQ_REGISTRATIONS_PER_BUNDLE,
   rechunkPendingBundles,
   rememberBundleSizeLimit,
   resetBundleSizeLimit,
@@ -351,6 +352,16 @@ describe("bundle size limit cache", () => {
         ),
       ).map((b) => b.length),
     ).toEqual([4, 4, 1]);
+  });
+
+  it("caps registration bundles, unless the wallet allows even fewer", () => {
+    expect(getBundleSizeLimit(MAX_PQ_REGISTRATIONS_PER_BUNDLE)).toBe(15);
+
+    rememberBundleSizeLimit(20);
+    expect(getBundleSizeLimit(MAX_PQ_REGISTRATIONS_PER_BUNDLE)).toBe(15);
+
+    rememberBundleSizeLimit(4);
+    expect(getBundleSizeLimit(MAX_PQ_REGISTRATIONS_PER_BUNDLE)).toBe(4);
   });
 
   it("never remembers a limit below one", () => {

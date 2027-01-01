@@ -13,6 +13,8 @@ type NetworkConfig = {
   withdrawContractAddress: `0x${string}`;
   multicallContractAddress: `0x${string}`;
   consolidateContractAddress: `0x${string}`;
+  pqValidatorRegistrationAddress: `0x${string}`;
+  pqBuilderRegistrationAddress: `0x${string}`;
   builderDepositContractAddress: `0x${string}`;
   builderExitContractAddress: `0x${string}`;
   addressExplorer: string;
@@ -33,6 +35,9 @@ const networks: Record<Network, NetworkConfig> = {
     withdrawContractAddress: "0x00000961Ef480Eb55e80D19ad83579A64c007002",
     multicallContractAddress: "0xcA11bde05977b3631167028862bE2a173976CA11",
     consolidateContractAddress: "0x0000BBdDc7CE488642fb579F8B00f3a590007251",
+    pqValidatorRegistrationAddress:
+      "0x8b60B223EedAaffD3d87794C0233a8cB540a8483",
+    pqBuilderRegistrationAddress: "0xfdA7E1f25B9142e1E4E3e2B01cF8Be40620b8483",
     builderDepositContractAddress: "0x0000bFF46984e3725691FA540a8C7589300D8282",
     builderExitContractAddress: "0x000064D678505ad48F8cCb093BC65613800E8282",
     addressExplorer: "https://etherscan.io/address/",
@@ -50,6 +55,9 @@ const networks: Record<Network, NetworkConfig> = {
     withdrawContractAddress: "0x00000961Ef480Eb55e80D19ad83579A64c007002",
     multicallContractAddress: "0xcA11bde05977b3631167028862bE2a173976CA11",
     consolidateContractAddress: "0x0000BBdDc7CE488642fb579F8B00f3a590007251",
+    pqValidatorRegistrationAddress:
+      "0x8b60B223EedAaffD3d87794C0233a8cB540a8483",
+    pqBuilderRegistrationAddress: "0xfdA7E1f25B9142e1E4E3e2B01cF8Be40620b8483",
     builderDepositContractAddress: "0x0000bFF46984e3725691FA540a8C7589300D8282",
     builderExitContractAddress: "0x000064D678505ad48F8cCb093BC65613800E8282",
     addressExplorer: "https://hoodi.etherscan.io/address/",
@@ -121,6 +129,19 @@ export const getBeaconExplorer = (chainId: number | undefined): string =>
 
 export const getPendingActionExplorer = (chainId: number | undefined): string =>
   getNetworkProperty(chainId, "pendingActionExplorer");
+
+export const getPqValidatorRegistrationAddress = (
+  chainId: number | undefined,
+): `0x${string}` =>
+  getNetworkProperty(
+    chainId,
+    "pqValidatorRegistrationAddress",
+  ) as `0x${string}`;
+
+export const getPqBuilderRegistrationAddress = (
+  chainId: number | undefined,
+): `0x${string}` =>
+  getNetworkProperty(chainId, "pqBuilderRegistrationAddress") as `0x${string}`;
 
 export const getBuilderExplorer = (
   chainId: number | undefined,
